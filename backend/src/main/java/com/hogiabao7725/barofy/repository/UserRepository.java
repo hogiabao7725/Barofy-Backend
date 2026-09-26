@@ -11,4 +11,6 @@ import java.util.UUID;
 public interface UserRepository extends JpaRepository<User, UUID> {
 
     Optional<User> findByClerkId(String clerkId);
+
+    long deleteByClerkId(String clerkId);
 }
