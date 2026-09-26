@@ -34,6 +34,9 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test")
 
+	// Svix
+	implementation("com.svix:svix:2.5.0")
+
 	// Datasource
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")
 	runtimeOnly("org.postgresql:postgresql")
