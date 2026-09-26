@@ -22,11 +22,13 @@ public class SecurityConstants {
             HttpHeaders.AUTHORIZATION,
             HttpHeaders.CONTENT_TYPE,
             HttpHeaders.ACCEPT,
-            "X-Requested-With"
+            "X-Requested-With",
+            "X-Correlation-Id"
     );
 
     public static final List<String> CORS_EXPOSED_HEADERS = List.of(
-            HttpHeaders.AUTHORIZATION
+            HttpHeaders.AUTHORIZATION,
+            "X-Correlation-Id"
     );
 
     public static final long CORS_MAX_AGE_SECS = 3600L;
