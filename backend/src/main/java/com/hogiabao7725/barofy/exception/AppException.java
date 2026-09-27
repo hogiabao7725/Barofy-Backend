@@ -16,4 +16,14 @@ public class AppException extends RuntimeException {
         super(customMessage);
         this.errorCode = errorCode;
     }
+
+    public AppException(ErrorCode errorCode, Throwable cause) {
+        super(errorCode.getDefaultMessage(), cause);
+        this.errorCode = errorCode;
+    }
+
+    public AppException(ErrorCode errorCode, String customMessage, Throwable cause) {
+        super(customMessage, cause);
+        this.errorCode = errorCode;
+    }
 }

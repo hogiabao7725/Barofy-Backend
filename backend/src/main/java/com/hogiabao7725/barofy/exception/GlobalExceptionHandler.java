@@ -18,6 +18,13 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex) {
         ErrorCode errorCode = ex.getErrorCode();
+
+        if (errorCode.getHttpStatus().is5xxServerError() || ex.getCause() != null) {
+            log.error("Application technical error: [code={}, message={}]", errorCode.name(), ex.getMessage(), ex);
+        } else {
+            log.warn("Business validation error: [code={}, message={}]", errorCode.name(), ex.getMessage());
+        }
+
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
                 .body(ApiResponse.error(errorCode.name(), ex.getMessage()));
@@ -26,16 +33,19 @@ public class GlobalExceptionHandler {
     // Other (Spring security, oauth2,...)
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
+        log.warn("Access denied: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_FORBIDDEN);
     }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiResponse<Void>> handleAuthenticationException(AuthenticationException ex) {
+        log.warn("Authentication failed: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_UNAUTHORIZED);
     }
 
     @ExceptionHandler(OAuth2AuthenticationException.class)
     public ResponseEntity<ApiResponse<Void>> handleOAuth2Authentication(OAuth2AuthenticationException ex) {
+        log.warn("OAuth2 authentication error: {}", ex.getMessage());
         if (ex.getCause() instanceof JwtValidationException
                 || (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("expired"))) {
             return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_EXPIRED);
@@ -46,6 +56,7 @@ public class GlobalExceptionHandler {
     // Fallback Exception
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleAll(Exception ex) {
+        log.error("Unhandled internal server error: ", ex);
         return buildResponse(ErrorCode.INTERNAL_SERVER_ERROR);
     }
 
