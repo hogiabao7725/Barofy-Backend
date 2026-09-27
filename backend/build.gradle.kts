@@ -62,6 +62,10 @@ dependencies {
 	annotationProcessor("org.projectlombok:lombok-mapstruct-binding:0.2.0")
 	testAnnotationProcessor("org.mapstruct:mapstruct-processor:1.6.3")
 
+	// S3
+	implementation(platform("software.amazon.awssdk:bom:2.55.6"))
+	implementation("software.amazon.awssdk:s3")
+
 	// Test platform
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }

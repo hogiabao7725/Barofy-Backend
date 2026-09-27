@@ -19,7 +19,13 @@ public enum ErrorCode {
     WEBHOOK_CLERK_INVALID_PAYLOAD("Invalid Clerk webhook payload format", HttpStatus.BAD_REQUEST),
 
     // === User ===
-    USER_NOT_FOUND("User not found", HttpStatus.NOT_FOUND);
+    USER_NOT_FOUND("User not found", HttpStatus.NOT_FOUND),
+
+    // === File Storage ===
+    FILE_EMPTY("Uploaded file must not be empty", HttpStatus.BAD_REQUEST),
+    FILE_INVALID_PATH("Invalid file path", HttpStatus.BAD_REQUEST),
+    FILE_UPLOAD_FAILED("Failed to upload file", HttpStatus.INTERNAL_SERVER_ERROR),
+    FILE_DELETE_FAILED("Failed to delete file", HttpStatus.INTERNAL_SERVER_ERROR);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;
