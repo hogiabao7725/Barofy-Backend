@@ -55,11 +55,6 @@ public class TransactionalFileServiceImpl implements TransactionalFileService {
     }
 
     private void deleteQuietly(String objectKey) {
-        try {
-            objectStorageService.delete(objectKey);
-            log.info("Cleaned up file from storage: {}", objectKey);
-        } catch (Exception ex) {
-            log.warn("Failed to clean up file from storage: {}", objectKey, ex);
-        }
+        objectStorageService.deleteAsync(objectKey);
     }
 }

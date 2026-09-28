@@ -5,7 +5,9 @@ import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -19,6 +21,7 @@ import java.io.InputStream;
 import java.util.Locale;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class S3ObjectStorageServiceImpl implements ObjectStorageService {
@@ -65,6 +68,17 @@ public class S3ObjectStorageServiceImpl implements ObjectStorageService {
             );
         } catch (SdkException ex) {
             throw new AppException(ErrorCode.FILE_DELETE_FAILED, ex);
+        }
+    }
+
+    @Override
+    @Async("storageExecutor")
+    public void deleteAsync(String objectKey) {
+        try {
+            delete(objectKey);
+            log.info("Cleaned up file from storage: {}", objectKey);
+        } catch (Exception ex) {
+            log.warn("Failed to clean up file from storage: {}", objectKey, ex);
         }
     }
 

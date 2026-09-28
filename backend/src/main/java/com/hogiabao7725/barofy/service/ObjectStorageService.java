@@ -28,6 +28,13 @@ public interface ObjectStorageService {
     void delete(String objectKey);
 
     /**
+     * Deletes an object from storage with async.
+     *
+     * @param objectKey the key of the object to delete
+     */
+    void deleteAsync(String objectKey);
+
+    /**
      * Resolves an object key to its publicly accessible URL.
      *
      * @param objectKey the key of the object
