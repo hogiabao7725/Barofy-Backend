@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -134,5 +135,72 @@ class ProductServiceImplTest {
         verify(objectStorageService).upload(file2, "products");
         verify(transactionalFileService).deleteAfterRollback(key1);
         verify(transactionalFileService).deleteAfterRollback(key2);
+    }
+
+    @Test
+    void getById_shouldReturnProductResponse_whenProductExists() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        String key = "products/key.png";
+        String url = "https://pub.r2.dev/products/key.png";
+        Instant now = Instant.now();
+
+        Product product = Product.builder()
+                .id(productId)
+                .name("Keyboard")
+                .description("Mechanical keyboard")
+                .price(BigDecimal.valueOf(99.99))
+                .stock(20)
+                .category("Electronics")
+                .build();
+        product.addImage(com.hogiabao7725.barofy.entity.ProductImage.builder()
+                .imageKey(key)
+                .position(0)
+                .build());
+
+        when(productRepository.findById(productId)).thenReturn(java.util.Optional.of(product));
+        when(objectStorageService.getPublicUrl(key)).thenReturn(url);
+
+        ProductResponse expectedResponse = ProductResponse.builder()
+                .id(productId.toString())
+                .name("Keyboard")
+                .description("Mechanical keyboard")
+                .price(BigDecimal.valueOf(99.99))
+                .stock(20)
+                .category("Electronics")
+                .images(List.of(url))
+                .averageRating(BigDecimal.ZERO)
+                .totalReviews(0)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+
+        when(productMapper.toProductResponse(eq(product), eq(List.of(url)))).thenReturn(expectedResponse);
+
+        // Act
+        ProductResponse result = productService.getById(productId);
+
+        // Assert
+        assertThat(result).isNotNull();
+        assertThat(result.id()).isEqualTo(productId.toString());
+        assertThat(result.name()).isEqualTo("Keyboard");
+        assertThat(result.images()).containsExactly(url);
+        verify(productRepository).findById(productId);
+    }
+
+    @Test
+    void getById_shouldThrowAppException_whenProductNotFound() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        when(productRepository.findById(productId)).thenReturn(java.util.Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> productService.getById(productId))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+        verify(productRepository).findById(productId);
+        verifyNoInteractions(objectStorageService);
+        verifyNoInteractions(productMapper);
     }
 }

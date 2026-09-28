@@ -9,6 +9,8 @@ import com.hogiabao7725.barofy.repository.ProductRepository;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.ProductService;
 import com.hogiabao7725.barofy.service.TransactionalFileService;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -16,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -55,5 +58,18 @@ public class ProductServiceImpl implements ProductService {
                 .toList();
 
         return productMapper.toProductResponse(savedProduct, imageUrls);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProductResponse getById(UUID id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        List<String> imageUrls = product.getImages().stream()
+                .map(img -> objectStorageService.getPublicUrl(img.getImageKey()))
+                .toList();
+
+        return productMapper.toProductResponse(product, imageUrls);
     }
 }

@@ -7,6 +7,7 @@ import com.hogiabao7725.barofy.security.oauth2.ClerkJwtAuthenticationConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -39,6 +40,7 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(SecurityEndpoints.PUBLIC_URLS).permitAll()
+                        .requestMatchers(HttpMethod.GET, SecurityEndpoints.PUBLIC_GET_URLS).permitAll()
                         .requestMatchers(SecurityEndpoints.ADMIN_URLS).hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
