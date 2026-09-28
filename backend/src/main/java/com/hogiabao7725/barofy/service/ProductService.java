@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service;
 
 import com.hogiabao7725.barofy.dto.request.ProductCreateRequest;
+import com.hogiabao7725.barofy.dto.request.ProductUpdateRequest;
 import com.hogiabao7725.barofy.dto.response.ProductResponse;
 
 import java.util.List;
@@ -14,4 +15,6 @@ public interface ProductService {
     ProductResponse getById(UUID id);
 
     List<ProductResponse> getAll();
+
+    ProductResponse update(UUID id, ProductUpdateRequest request);
 }

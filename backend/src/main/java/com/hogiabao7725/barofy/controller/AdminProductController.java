@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
+import com.hogiabao7725.barofy.dto.request.ProductUpdateRequest;
+import java.util.UUID;
+
 @RestController
 @RequestMapping("/admin/products")
 @RequiredArgsConstructor
@@ -32,5 +35,14 @@ public class AdminProductController {
     public ApiResponse<List<ProductResponse>> getAllProducts() {
         List<ProductResponse> response = productService.getAll();
         return ApiResponse.success("Products retrieved successfully", response);
+    }
+
+    @PutMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<ProductResponse> updateProduct(
+            @PathVariable UUID id,
+            @Valid @ModelAttribute ProductUpdateRequest request
+    ) {
+        ProductResponse response = productService.update(id, request);
+        return ApiResponse.success("Product updated successfully", response);
     }
 }

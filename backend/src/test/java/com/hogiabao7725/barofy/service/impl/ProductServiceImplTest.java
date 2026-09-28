@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.request.ProductCreateRequest;
+import com.hogiabao7725.barofy.dto.request.ProductUpdateRequest;
 import com.hogiabao7725.barofy.dto.response.ProductResponse;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.exception.AppException;
@@ -267,5 +268,163 @@ class ProductServiceImplTest {
         verify(productRepository).findAllByOrderByCreatedAtDesc();
         verifyNoInteractions(objectStorageService);
         verifyNoInteractions(productMapper);
+    }
+
+    @Test
+    void update_shouldUpdateFieldsAndKeepImages_whenImagesAreNull() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        String oldKey = "products/old-key.png";
+        String oldUrl = "https://pub.r2.dev/products/old-key.png";
+        Instant now = Instant.now();
+
+        Product existingProduct = Product.builder()
+                .id(productId)
+                .name("Old Name")
+                .description("Old Description")
+                .price(BigDecimal.valueOf(50.0))
+                .stock(10)
+                .category("Old Category")
+                .build();
+        existingProduct.addImage(com.hogiabao7725.barofy.entity.ProductImage.builder()
+                .imageKey(oldKey)
+                .position(0)
+                .build());
+
+        ProductUpdateRequest request = new ProductUpdateRequest(
+                "New Name",
+                "New Description",
+                BigDecimal.valueOf(75.0),
+                25,
+                "New Category",
+                null
+        );
+
+        when(productRepository.findById(productId)).thenReturn(java.util.Optional.of(existingProduct));
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(objectStorageService.getPublicUrl(oldKey)).thenReturn(oldUrl);
+
+        ProductResponse expectedResponse = ProductResponse.builder()
+                .id(productId.toString())
+                .name("New Name")
+                .description("New Description")
+                .price(BigDecimal.valueOf(75.0))
+                .stock(25)
+                .category("New Category")
+                .images(List.of(oldUrl))
+                .averageRating(BigDecimal.ZERO)
+                .totalReviews(0)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+
+        when(productMapper.toProductResponse(any(Product.class), eq(List.of(oldUrl)))).thenReturn(expectedResponse);
+
+        // Act
+        ProductResponse result = productService.update(productId, request);
+
+        // Assert
+        assertThat(result).isNotNull();
+        assertThat(result.name()).isEqualTo("New Name");
+        assertThat(result.price()).isEqualTo(BigDecimal.valueOf(75.0));
+        assertThat(result.images()).containsExactly(oldUrl);
+
+        verify(productRepository).findById(productId);
+        verify(productMapper).updateProduct(request, existingProduct);
+        verify(productRepository).save(existingProduct);
+        verifyNoInteractions(transactionalFileService);
+        verify(objectStorageService, never()).upload(any(), any());
+    }
+
+    @Test
+    void update_shouldReplaceImagesAndDeleteOldImages_whenNewImagesProvided() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        String oldKey = "products/old-image.png";
+        String newKey = "products/new-image.png";
+        String newUrl = "https://pub.r2.dev/products/new-image.png";
+        Instant now = Instant.now();
+
+        Product existingProduct = Product.builder()
+                .id(productId)
+                .name("Old Name")
+                .description("Old Description")
+                .price(BigDecimal.valueOf(50.0))
+                .stock(10)
+                .category("Old Category")
+                .build();
+        existingProduct.addImage(com.hogiabao7725.barofy.entity.ProductImage.builder()
+                .imageKey(oldKey)
+                .position(0)
+                .build());
+
+        MockMultipartFile newFile = new MockMultipartFile("images", "new.png", "image/png", new byte[]{1, 2});
+        ProductUpdateRequest request = new ProductUpdateRequest(
+                "Updated Name",
+                "Updated Description",
+                BigDecimal.valueOf(100.0),
+                30,
+                "Updated Category",
+                List.of(newFile)
+        );
+
+        when(productRepository.findById(productId)).thenReturn(java.util.Optional.of(existingProduct));
+        when(objectStorageService.upload(newFile, "products")).thenReturn(newKey);
+        when(productRepository.save(any(Product.class))).thenAnswer(inv -> inv.getArgument(0));
+        when(objectStorageService.getPublicUrl(newKey)).thenReturn(newUrl);
+
+        ProductResponse expectedResponse = ProductResponse.builder()
+                .id(productId.toString())
+                .name("Updated Name")
+                .description("Updated Description")
+                .price(BigDecimal.valueOf(100.0))
+                .stock(30)
+                .category("Updated Category")
+                .images(List.of(newUrl))
+                .averageRating(BigDecimal.ZERO)
+                .totalReviews(0)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+
+        when(productMapper.toProductResponse(any(Product.class), eq(List.of(newUrl)))).thenReturn(expectedResponse);
+
+        // Act
+        ProductResponse result = productService.update(productId, request);
+
+        // Assert
+        assertThat(result).isNotNull();
+        assertThat(result.name()).isEqualTo("Updated Name");
+        assertThat(result.images()).containsExactly(newUrl);
+
+        verify(productRepository).findById(productId);
+        verify(productMapper).updateProduct(request, existingProduct);
+        verify(transactionalFileService).deleteAfterCommit(oldKey);
+        verify(objectStorageService).upload(newFile, "products");
+        verify(transactionalFileService).deleteAfterRollback(newKey);
+        verify(productRepository).save(existingProduct);
+    }
+
+    @Test
+    void update_shouldThrowAppException_whenProductNotFound() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        ProductUpdateRequest request = new ProductUpdateRequest(
+                "Name",
+                "Desc",
+                BigDecimal.TEN,
+                5,
+                "Category",
+                null
+        );
+        when(productRepository.findById(productId)).thenReturn(java.util.Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> productService.update(productId, request))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+        verify(productRepository).findById(productId);
+        verify(productRepository, never()).save(any());
     }
 }

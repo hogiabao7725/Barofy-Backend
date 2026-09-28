@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.request.ProductCreateRequest;
+import com.hogiabao7725.barofy.dto.request.ProductUpdateRequest;
 import com.hogiabao7725.barofy.dto.response.ProductResponse;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.ProductImage;
@@ -40,21 +41,10 @@ public class ProductServiceImpl implements ProductService {
         Product product = productMapper.toProduct(request);
 
         List<MultipartFile> images = request.images();
-        for (int i = 0; i < images.size(); i++) {
-            MultipartFile file = images.get(i);
-            String imageKey = objectStorageService.upload(file, PRODUCT_STORAGE_FOLDER);
-            transactionalFileService.deleteAfterRollback(imageKey);
-
-            product.addImage(ProductImage.builder()
-                    .imageKey(imageKey)
-                    .position(i)
-                    .build());
-        }
+        addProductImages(product, images);
 
         Product savedProduct = productRepository.save(product);
-
         List<String> imageUrls = extractImageUrls(savedProduct);
-
         return productMapper.toProductResponse(savedProduct, imageUrls);
     }
 
@@ -77,9 +67,61 @@ public class ProductServiceImpl implements ProductService {
                 .toList();
     }
 
+    @Override
+    @Transactional
+    public ProductResponse update(UUID id, ProductUpdateRequest request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        productMapper.updateProduct(request, product);
+
+        List<MultipartFile> validImages = extractValidImages(request.images());
+        if (!validImages.isEmpty()) {
+            replaceProductImages(product, validImages);
+        }
+
+        Product savedProduct = productRepository.save(product);
+        List<String> imageUrls = extractImageUrls(savedProduct);
+        return productMapper.toProductResponse(savedProduct, imageUrls);
+    }
+
     private List<String> extractImageUrls(Product product) {
+        if (product.getImages() == null || product.getImages().isEmpty()) {
+            return List.of();
+        }
         return product.getImages().stream()
                 .map(img -> objectStorageService.getPublicUrl(img.getImageKey()))
                 .toList();
+    }
+
+    private List<MultipartFile> extractValidImages(List<MultipartFile> files) {
+        if (files == null || files.isEmpty()) {
+            return List.of();
+        }
+        return files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .toList();
+    }
+
+    private void addProductImages(Product product, List<MultipartFile> files) {
+        for (int i = 0; i < files.size(); i++) {
+            MultipartFile file = files.get(i);
+            String imageKey = objectStorageService.upload(file, PRODUCT_STORAGE_FOLDER);
+            transactionalFileService.deleteAfterRollback(imageKey);
+
+            product.addImage(ProductImage.builder()
+                    .imageKey(imageKey)
+                    .position(i)
+                    .build());
+        }
+    }
+
+    private void replaceProductImages(Product product, List<MultipartFile> newFiles) {
+        List<String> oldKeys = product.getImages().stream()
+                .map(ProductImage::getImageKey)
+                .toList();
+        product.getImages().clear();
+        oldKeys.forEach(transactionalFileService::deleteAfterCommit);
+        addProductImages(product, newFiles);
     }
 }
