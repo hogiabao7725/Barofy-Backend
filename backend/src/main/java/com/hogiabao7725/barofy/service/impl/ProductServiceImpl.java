@@ -53,9 +53,7 @@ public class ProductServiceImpl implements ProductService {
 
         Product savedProduct = productRepository.save(product);
 
-        List<String> imageUrls = savedProduct.getImages().stream()
-                .map(img -> objectStorageService.getPublicUrl(img.getImageKey()))
-                .toList();
+        List<String> imageUrls = extractImageUrls(savedProduct);
 
         return productMapper.toProductResponse(savedProduct, imageUrls);
     }
@@ -65,11 +63,23 @@ public class ProductServiceImpl implements ProductService {
     public ProductResponse getById(UUID id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+        List<String> imageUrls = extractImageUrls(product);
+        return productMapper.toProductResponse(product, imageUrls);
+    }
 
-        List<String> imageUrls = product.getImages().stream()
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductResponse> getAll() {
+        List<Product> productList = productRepository.findAllByOrderByCreatedAtDesc();
+
+        return productList.stream()
+                .map(product -> productMapper.toProductResponse(product, extractImageUrls(product)))
+                .toList();
+    }
+
+    private List<String> extractImageUrls(Product product) {
+        return product.getImages().stream()
                 .map(img -> objectStorageService.getPublicUrl(img.getImageKey()))
                 .toList();
-
-        return productMapper.toProductResponse(product, imageUrls);
     }
 }

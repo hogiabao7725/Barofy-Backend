@@ -11,6 +11,8 @@ import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/admin/products")
 @RequiredArgsConstructor
@@ -24,5 +26,11 @@ public class AdminProductController {
     public ApiResponse<ProductResponse> createProduct(@Valid @ModelAttribute ProductCreateRequest request) {
         ProductResponse response = productService.create(request);
         return ApiResponse.success("Product created successfully", response);
+    }
+
+    @GetMapping
+    public ApiResponse<List<ProductResponse>> getAllProducts() {
+        List<ProductResponse> response = productService.getAll();
+        return ApiResponse.success("Products retrieved successfully", response);
     }
 }

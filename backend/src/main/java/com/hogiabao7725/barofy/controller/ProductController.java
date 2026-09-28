@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -22,5 +23,11 @@ public class ProductController {
     public ApiResponse<ProductResponse> getProductById(@PathVariable UUID id) {
         ProductResponse response = productService.getById(id);
         return ApiResponse.success("Product retrieved successfully", response);
+    }
+
+    @GetMapping
+    public ApiResponse<List<ProductResponse>> getAllProducts() {
+        List<ProductResponse> response = productService.getAll();
+        return ApiResponse.success("Products retrieved successfully", response);
     }
 }

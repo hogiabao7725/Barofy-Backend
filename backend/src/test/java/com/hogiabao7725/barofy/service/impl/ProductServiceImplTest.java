@@ -203,4 +203,69 @@ class ProductServiceImplTest {
         verifyNoInteractions(objectStorageService);
         verifyNoInteractions(productMapper);
     }
+
+    @Test
+    void getAll_shouldReturnListOfProductResponses_whenProductsExist() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        String key = "products/item.png";
+        String url = "https://pub.r2.dev/products/item.png";
+        Instant now = Instant.now();
+
+        Product product = Product.builder()
+                .id(productId)
+                .name("Mouse")
+                .description("Gaming mouse")
+                .price(BigDecimal.valueOf(49.99))
+                .stock(15)
+                .category("Electronics")
+                .build();
+        product.addImage(com.hogiabao7725.barofy.entity.ProductImage.builder()
+                .imageKey(key)
+                .position(0)
+                .build());
+
+        when(productRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(product));
+        when(objectStorageService.getPublicUrl(key)).thenReturn(url);
+
+        ProductResponse expectedResponse = ProductResponse.builder()
+                .id(productId.toString())
+                .name("Mouse")
+                .description("Gaming mouse")
+                .price(BigDecimal.valueOf(49.99))
+                .stock(15)
+                .category("Electronics")
+                .images(List.of(url))
+                .averageRating(BigDecimal.ZERO)
+                .totalReviews(0)
+                .createdAt(now)
+                .updatedAt(now)
+                .build();
+
+        when(productMapper.toProductResponse(eq(product), eq(List.of(url)))).thenReturn(expectedResponse);
+
+        // Act
+        List<ProductResponse> result = productService.getAll();
+
+        // Assert
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).name()).isEqualTo("Mouse");
+        assertThat(result.get(0).images()).containsExactly(url);
+        verify(productRepository).findAllByOrderByCreatedAtDesc();
+    }
+
+    @Test
+    void getAll_shouldReturnEmptyList_whenNoProductsExist() {
+        // Arrange
+        when(productRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+
+        // Act
+        List<ProductResponse> result = productService.getAll();
+
+        // Assert
+        assertThat(result).isEmpty();
+        verify(productRepository).findAllByOrderByCreatedAtDesc();
+        verifyNoInteractions(objectStorageService);
+        verifyNoInteractions(productMapper);
+    }
 }

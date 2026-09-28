@@ -21,6 +21,7 @@ public class SecurityEndpoints {
     };
 
     public static final String[] PUBLIC_GET_URLS = {
+            "/products",
             "/products/**"
     };
 
