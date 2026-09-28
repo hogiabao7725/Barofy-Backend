@@ -7,8 +7,15 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.jwt.JwtValidationException;
+import org.springframework.validation.FieldError;
+import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @RestControllerAdvice
 @Slf4j
@@ -28,6 +35,34 @@ public class GlobalExceptionHandler {
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
                 .body(ApiResponse.error(errorCode.name(), ex.getMessage()));
+    }
+
+    // Data Validation Exception (@Valid)
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(MethodArgumentNotValidException ex) {
+        Map<String, String> errors = new HashMap<>();
+        for (FieldError error : ex.getFieldErrors()) {
+            String message = error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid value";
+            errors.putIfAbsent(error.getField(), message);
+        }
+
+        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
+        log.warn("Validation error: {}", errors);
+
+        return ResponseEntity
+                .status(errorCode.getHttpStatus())
+                .body(ApiResponse.error(
+                        errorCode.name(),
+                        errorCode.getDefaultMessage(),
+                        errors
+                ));
+    }
+
+    // Multipart / Upload Limit Exception
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
+        log.warn("Upload size exceeded limit: {}", ex.getMessage());
+        return buildResponse(ErrorCode.FILE_MAX_SIZE_EXCEEDED);
     }
 
     // Other (Spring security, oauth2,...)

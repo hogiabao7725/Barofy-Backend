@@ -7,6 +7,7 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
     // === System ===
     INTERNAL_SERVER_ERROR("Internal server error", HttpStatus.INTERNAL_SERVER_ERROR),
+    INVALID_INPUT("Invalid input", HttpStatus.BAD_REQUEST),
 
     // === Authentication ===
     AUTH_ACCESS_TOKEN_EXPIRED("Access token expired", HttpStatus.UNAUTHORIZED),
@@ -24,8 +25,14 @@ public enum ErrorCode {
     // === File Storage ===
     FILE_EMPTY("Uploaded file must not be empty", HttpStatus.BAD_REQUEST),
     FILE_INVALID_PATH("Invalid file path", HttpStatus.BAD_REQUEST),
+    FILE_MAX_SIZE_EXCEEDED("File size limit exceeded", HttpStatus.BAD_REQUEST),
     FILE_UPLOAD_FAILED("Failed to upload file", HttpStatus.INTERNAL_SERVER_ERROR),
-    FILE_DELETE_FAILED("Failed to delete file", HttpStatus.INTERNAL_SERVER_ERROR);
+    FILE_DELETE_FAILED("Failed to delete file", HttpStatus.INTERNAL_SERVER_ERROR),
+
+    // === Product ===
+    PRODUCT_NOT_FOUND("Product not found", HttpStatus.NOT_FOUND),
+    PRODUCT_IMAGE_REQUIRED("At least one image is required", HttpStatus.BAD_REQUEST),
+    PRODUCT_IMAGE_MAX_EXCEEDED("Maximum 3 images allowed", HttpStatus.BAD_REQUEST);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

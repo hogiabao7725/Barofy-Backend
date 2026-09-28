@@ -27,6 +27,11 @@ spring:
         jwt:
           issuer-uri: ${CLERK_ISSUER_URI}
 
+  servlet:
+    multipart:
+      max-file-size: 6MB
+      max-request-size: 25MB
+
 app:
   admin:
     email: ${ADMIN_EMAIL}
