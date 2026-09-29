@@ -85,6 +85,19 @@ public class ProductServiceImpl implements ProductService {
         return productMapper.toProductResponse(savedProduct, imageUrls);
     }
 
+    @Override
+    @Transactional
+    public void delete(UUID id) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        if (product.getImages() != null && !product.getImages().isEmpty()) {
+            product.getImages().forEach(img -> transactionalFileService.deleteAfterCommit(img.getImageKey()));
+        }
+
+        productRepository.delete(product);
+    }
+
     private List<String> extractImageUrls(Product product) {
         if (product.getImages() == null || product.getImages().isEmpty()) {
             return List.of();

@@ -17,4 +17,6 @@ public interface ProductService {
     List<ProductResponse> getAll();
 
     ProductResponse update(UUID id, ProductUpdateRequest request);
+
+    void delete(UUID id);
 }

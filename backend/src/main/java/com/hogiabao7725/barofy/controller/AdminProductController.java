@@ -45,4 +45,10 @@ public class AdminProductController {
         ProductResponse response = productService.update(id, request);
         return ApiResponse.success("Product updated successfully", response);
     }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteProduct(@PathVariable UUID id) {
+        productService.delete(id);
+        return ApiResponse.success("Product deleted successfully");
+    }
 }

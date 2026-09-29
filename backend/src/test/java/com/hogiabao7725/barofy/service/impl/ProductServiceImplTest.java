@@ -427,4 +427,56 @@ class ProductServiceImplTest {
         verify(productRepository).findById(productId);
         verify(productRepository, never()).save(any());
     }
+
+    @Test
+    void delete_shouldDeleteProductAndRegisterImagesForDeletion_whenProductExists() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        String key1 = "products/key1.png";
+        String key2 = "products/key2.png";
+
+        Product product = Product.builder()
+                .id(productId)
+                .name("Product to Delete")
+                .description("Description")
+                .price(BigDecimal.TEN)
+                .stock(5)
+                .category("Category")
+                .build();
+        product.addImage(com.hogiabao7725.barofy.entity.ProductImage.builder()
+                .imageKey(key1)
+                .position(0)
+                .build());
+        product.addImage(com.hogiabao7725.barofy.entity.ProductImage.builder()
+                .imageKey(key2)
+                .position(1)
+                .build());
+
+        when(productRepository.findById(productId)).thenReturn(java.util.Optional.of(product));
+
+        // Act
+        productService.delete(productId);
+
+        // Assert
+        verify(productRepository).findById(productId);
+        verify(transactionalFileService).deleteAfterCommit(key1);
+        verify(transactionalFileService).deleteAfterCommit(key2);
+        verify(productRepository).delete(product);
+    }
+
+    @Test
+    void delete_shouldThrowAppException_whenProductNotFound() {
+        // Arrange
+        UUID productId = UUID.randomUUID();
+        when(productRepository.findById(productId)).thenReturn(java.util.Optional.empty());
+
+        // Act & Assert
+        assertThatThrownBy(() -> productService.delete(productId))
+                .isInstanceOf(AppException.class)
+                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+        verify(productRepository).findById(productId);
+        verify(productRepository, never()).delete(any());
+        verifyNoInteractions(transactionalFileService);
+    }
 }
