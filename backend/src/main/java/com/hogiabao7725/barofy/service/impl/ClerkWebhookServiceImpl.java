@@ -6,6 +6,7 @@ import com.hogiabao7725.barofy.entity.User;
 import com.hogiabao7725.barofy.enums.UserRole;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.service.CartService;
 import com.hogiabao7725.barofy.service.ClerkWebHookService;
 import com.hogiabao7725.barofy.service.UserService;
 import com.svix.Webhook;
@@ -32,6 +33,7 @@ public class ClerkWebhookServiceImpl implements ClerkWebHookService {
 
     private final AppProperties appProperties;
     private final UserService userService;
+    private final CartService cartService;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -69,7 +71,6 @@ public class ClerkWebhookServiceImpl implements ClerkWebHookService {
             HttpHeaders headers = HttpHeaders.of(headerMap, (k, v) -> true);
 
             new Webhook(appProperties.clerk().webhookSecret()).verify(payload, headers);
-
         } catch (EmptyWebhookSecretException ex) {
             log.error("Clerk webhook secret is missing or empty in configuration");
             throw new AppException(ErrorCode.INTERNAL_SERVER_ERROR);
@@ -95,15 +96,20 @@ public class ClerkWebhookServiceImpl implements ClerkWebHookService {
             throw new AppException(ErrorCode.WEBHOOK_CLERK_INVALID_PAYLOAD);
         }
 
-        User user = userService.findByClerkId(data.id())
-                .map(existing -> updateUser(existing, data, email))
-                .orElseGet(() -> createUser(data, email));
-
-        userService.save(user);
+        Optional<User> existingUserOpt = userService.findByClerkId(data.id());
+        if (existingUserOpt.isPresent()) {
+            User existingUser = existingUserOpt.get();
+            updateUser(existingUser, data, email);
+            userService.save(existingUser);
+        } else {
+            User newUser = buildUser(data, email);
+            User savedUser = userService.save(newUser);
+            cartService.createCartForUser(savedUser);
+        }
         log.info("Synchronized user: clerkId={}", data.id());
     }
 
-    private User createUser(ClerkUserEvent.Data data, String email) {
+    private User buildUser(ClerkUserEvent.Data data, String email) {
         return User.builder()
                 .clerkId(data.id())
                 .email(email)
@@ -113,11 +119,10 @@ public class ClerkWebhookServiceImpl implements ClerkWebHookService {
                 .build();
     }
 
-    private User updateUser(User user, ClerkUserEvent.Data data, String email) {
+    private void updateUser(User user, ClerkUserEvent.Data data, String email) {
         user.setEmail(email);
         user.setName(data.buildFullName());
         user.setImageUrl(data.imageUrl());
-        return user;
     }
 
     private void deleteUser(String clerkId) {

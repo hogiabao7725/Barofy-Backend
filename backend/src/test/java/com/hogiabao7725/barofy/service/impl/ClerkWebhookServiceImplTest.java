@@ -5,6 +5,7 @@ import com.hogiabao7725.barofy.entity.User;
 import com.hogiabao7725.barofy.enums.UserRole;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.service.CartService;
 import com.hogiabao7725.barofy.service.UserService;
 import com.svix.Webhook;
 import com.svix.exceptions.WebhookSigningException;
@@ -22,6 +23,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -35,6 +37,9 @@ class ClerkWebhookServiceImplTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private CartService cartService;
 
     private final ObjectMapper objectMapper = new ObjectMapper();
 
@@ -50,8 +55,9 @@ class ClerkWebhookServiceImplTest {
 
         lenient().when(appProperties.clerk()).thenReturn(clerkMock);
         lenient().when(appProperties.admin()).thenReturn(adminMock);
+        lenient().when(userService.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
-        clerkWebhookService = new ClerkWebhookServiceImpl(appProperties, userService, objectMapper);
+        clerkWebhookService = new ClerkWebhookServiceImpl(appProperties, userService, cartService, objectMapper);
     }
 
     private String createValidSignature(String msgId, long timestamp, String payload) {
@@ -144,6 +150,8 @@ class ClerkWebhookServiceImplTest {
         assertThat(savedUser.getName()).isEqualTo("Bao Ho");
         assertThat(savedUser.getImageUrl()).isEqualTo("https://img.clerk.com/avatar.png");
         assertThat(savedUser.getRole()).isEqualTo(UserRole.ROLE_CUSTOMER);
+
+        verify(cartService).createCartForUser(savedUser);
     }
 
     @Test
@@ -187,6 +195,8 @@ class ClerkWebhookServiceImplTest {
         assertThat(savedUser.getClerkId()).isEqualTo("user_admin_1");
         assertThat(savedUser.getEmail()).isEqualTo(ADMIN_EMAIL);
         assertThat(savedUser.getRole()).isEqualTo(UserRole.ROLE_ADMIN);
+
+        verify(cartService).createCartForUser(savedUser);
     }
 
     @Test
@@ -232,6 +242,7 @@ class ClerkWebhookServiceImplTest {
         // Assert
         verify(userService).findByClerkId("user_customer_1");
         verify(userService).save(existingUser);
+        verify(cartService, never()).createCartForUser(any());
 
         assertThat(existingUser.getEmail()).isEqualTo("updated_email@barofy.com");
         assertThat(existingUser.getName()).isEqualTo("Updated Name");
