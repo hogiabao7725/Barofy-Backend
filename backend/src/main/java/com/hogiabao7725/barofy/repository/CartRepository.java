@@ -12,4 +12,6 @@ public interface CartRepository extends JpaRepository<Cart, UUID> {
 
     // Internals
     boolean existsByUserId(UUID userId);
+
+    Optional<Cart> findByUserId(UUID userId);
 }

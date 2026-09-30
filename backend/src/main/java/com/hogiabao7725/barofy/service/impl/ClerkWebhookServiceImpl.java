@@ -126,13 +126,13 @@ public class ClerkWebhookServiceImpl implements ClerkWebHookService {
     }
 
     private void deleteUser(String clerkId) {
-        long deleted = userService.deleteByClerkId(clerkId);
-
-        if (deleted > 0) {
-            log.info("Deleted user: clerkId={}", clerkId);
-        } else {
-            log.debug("User already absent: clerkId={}", clerkId);
-        }
+        userService.findByClerkId(clerkId).ifPresentOrElse(
+                user -> {
+                    cartService.deleteByUserId(user.getId());
+                    userService.delete(user);
+                },
+                () -> log.debug("User already absent, skipping delete: clerkId={}", clerkId)
+        );
     }
 
     private UserRole resolveRole(String email) {

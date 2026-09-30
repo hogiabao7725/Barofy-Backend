@@ -18,5 +18,5 @@ public interface UserService {
 
     User save(User user);
 
-    long deleteByClerkId(String clerkId);
+    void delete(User user);
 }

@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.entity.Cart;
 import com.hogiabao7725.barofy.entity.User;
+import com.hogiabao7725.barofy.repository.CartItemRepository;
 import com.hogiabao7725.barofy.repository.CartRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,6 +11,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -22,11 +24,14 @@ class CartServiceImplTest {
     @Mock
     private CartRepository cartRepository;
 
+    @Mock
+    private CartItemRepository cartItemRepository;
+
     private CartServiceImpl cartService;
 
     @BeforeEach
     void setUp() {
-        cartService = new CartServiceImpl(cartRepository);
+        cartService = new CartServiceImpl(cartRepository, cartItemRepository);
     }
 
     @Test
@@ -61,5 +66,39 @@ class CartServiceImplTest {
         // Assert
         verify(cartRepository).existsByUserId(userId);
         verify(cartRepository, never()).save(any());
+    }
+
+    @Test
+    void deleteByUserId_shouldDeleteCartItemsAndCart_whenCartExists() {
+        // Arrange
+        UUID userId = UUID.randomUUID();
+        UUID cartId = UUID.randomUUID();
+        Cart cart = Cart.builder().id(cartId).build();
+
+        when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(cart));
+
+        // Act
+        cartService.deleteByUserId(userId);
+
+        // Assert
+        verify(cartRepository).findByUserId(userId);
+        verify(cartItemRepository).deleteByCartId(cartId);
+        verify(cartRepository).delete(cart);
+    }
+
+    @Test
+    void deleteByUserId_shouldDoNothing_whenCartDoesNotExist() {
+        // Arrange
+        UUID userId = UUID.randomUUID();
+
+        when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+        // Act
+        cartService.deleteByUserId(userId);
+
+        // Assert
+        verify(cartRepository).findByUserId(userId);
+        verifyNoInteractions(cartItemRepository);
+        verify(cartRepository, never()).delete(any());
     }
 }

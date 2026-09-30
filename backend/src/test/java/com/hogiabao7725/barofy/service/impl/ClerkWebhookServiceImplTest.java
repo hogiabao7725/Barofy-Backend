@@ -267,15 +267,48 @@ class ClerkWebhookServiceImplTest {
         long timestamp = Instant.now().getEpochSecond();
         String svixTimestamp = String.valueOf(timestamp);
         String svixSignature = createValidSignature(svixId, timestamp, payload);
+        UUID userId = UUID.randomUUID();
+        User userToDelete = User.builder().id(userId).clerkId(clerkId).build();
 
-        when(userService.deleteByClerkId(clerkId)).thenReturn(1L);
+        when(userService.findByClerkId(clerkId)).thenReturn(Optional.of(userToDelete));
 
         // Act
         clerkWebhookService.handleClerkWebhook(payload, svixId, svixTimestamp, svixSignature);
 
         // Assert
-        verify(userService).deleteByClerkId(clerkId);
+        verify(userService).findByClerkId(clerkId);
+        verify(cartService).deleteByUserId(userId);
+        verify(userService).delete(userToDelete);
         verify(userService, never()).save(any());
+    }
+
+    @Test
+    void handleClerkWebhook_shouldDoNothing_whenUserDeletedEventReceivedAndUserAbsent() {
+        // Arrange
+        String clerkId = "user_already_deleted";
+        String payload = """
+                {
+                    "type": "user.deleted",
+                    "data": {
+                        "id": "user_already_deleted",
+                        "deleted": true
+                    }
+                }
+                """;
+        String svixId = "msg_06_absent";
+        long timestamp = Instant.now().getEpochSecond();
+        String svixTimestamp = String.valueOf(timestamp);
+        String svixSignature = createValidSignature(svixId, timestamp, payload);
+
+        when(userService.findByClerkId(clerkId)).thenReturn(Optional.empty());
+
+        // Act
+        clerkWebhookService.handleClerkWebhook(payload, svixId, svixTimestamp, svixSignature);
+
+        // Assert
+        verify(userService).findByClerkId(clerkId);
+        verify(cartService, never()).deleteByUserId(any());
+        verify(userService, never()).delete(any());
     }
 
     @Test

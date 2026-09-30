@@ -50,7 +50,7 @@ public class UserServiceImpl implements UserService {
 
     @Override
     @Transactional
-    public long deleteByClerkId(String clerkId) {
-        return userRepository.deleteByClerkId(clerkId);
+    public void delete(User user) {
+        userRepository.delete(user);
     }
 }
