@@ -15,10 +15,6 @@ public enum ErrorCode {
     AUTH_UNAUTHORIZED("Authentication required", HttpStatus.UNAUTHORIZED),
     AUTH_FORBIDDEN("Access denied", HttpStatus.FORBIDDEN),
 
-    // === Clerk Webhook ===
-    WEBHOOK_CLERK_INVALID_SIGNATURE("Invalid Clerk webhook signature", HttpStatus.UNAUTHORIZED),
-    WEBHOOK_CLERK_INVALID_PAYLOAD("Invalid Clerk webhook payload format", HttpStatus.BAD_REQUEST),
-
     // === User ===
     USER_NOT_FOUND("User not found", HttpStatus.NOT_FOUND),
 

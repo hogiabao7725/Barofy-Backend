@@ -3,7 +3,6 @@ package com.hogiabao7725.barofy.security.config;
 import com.hogiabao7725.barofy.config.properties.AppProperties;
 import com.hogiabao7725.barofy.security.handler.CustomAccessDeniedHandler;
 import com.hogiabao7725.barofy.security.handler.CustomAuthenticationEntrypoint;
-import com.hogiabao7725.barofy.security.oauth2.ClerkJwtAuthenticationConverter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,7 +24,6 @@ import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 @RequiredArgsConstructor
 public class SecurityConfig {
 
-    private final ClerkJwtAuthenticationConverter clerkJwtAuthenticationConverter;
     private final CustomAuthenticationEntrypoint customAuthenticationEntrypoint;
     private final CustomAccessDeniedHandler customAccessDeniedHandler;
     private final AppProperties appProperties;
@@ -44,15 +42,6 @@ public class SecurityConfig {
                         .requestMatchers(SecurityEndpoints.ADMIN_URLS).hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
-                // OAuth2 Resource Server configuration with Clerk JWT
-                .oauth2ResourceServer(oauth2 -> oauth2
-                        .jwt(jwt -> jwt
-                                .jwtAuthenticationConverter(clerkJwtAuthenticationConverter)
-                        )
-                        .authenticationEntryPoint(customAuthenticationEntrypoint)
-                        .accessDeniedHandler(customAccessDeniedHandler)
-                )
-                // Global exception handling for general unauthorized and forbidden requests
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(customAuthenticationEntrypoint)
                         .accessDeniedHandler(customAccessDeniedHandler)

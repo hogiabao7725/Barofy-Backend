@@ -18,10 +18,6 @@ public record AppProperties(
         Admin admin,
 
         @Valid
-        @NotNull(message = "Clerk config must not be null")
-        Clerk clerk,
-
-        @Valid
         @NotNull(message = "Cors config must not be null")
         Cors cors
 ) {
@@ -29,11 +25,6 @@ public record AppProperties(
             @NotBlank(message = "Admin email must not be blank")
             @Email(message = "Admin email must be valid")
             String email
-    ) {}
-
-    public record Clerk(
-            @NotBlank(message = "Clerk webhook secret must not be blank")
-            String webhookSecret
     ) {}
 
     public record Cors(
