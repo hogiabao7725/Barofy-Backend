@@ -1,6 +1,8 @@
 package com.hogiabao7725.barofy.controller;
 
+import com.hogiabao7725.barofy.dto.auth.request.LoginRequest;
 import com.hogiabao7725.barofy.dto.auth.request.RegisterRequest;
+import com.hogiabao7725.barofy.dto.auth.response.AuthResponse;
 import com.hogiabao7725.barofy.dto.auth.response.RegisterResponse;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.service.AuthService;
@@ -20,6 +22,12 @@ public class AuthController {
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<RegisterResponse> register(@Valid @RequestBody RegisterRequest request) {
         RegisterResponse response = authService.register(request);
-        return ApiResponse.success("Registration successfully", response);
+        return ApiResponse.success("Registration successful", response);
+    }
+
+    @PostMapping("/login")
+    public ApiResponse<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
+        AuthResponse response = authService.login(request);
+        return ApiResponse.success("Login successful", response);
     }
 }

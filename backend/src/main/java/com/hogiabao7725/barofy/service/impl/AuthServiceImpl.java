@@ -1,6 +1,8 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.auth.request.LoginRequest;
 import com.hogiabao7725.barofy.dto.auth.request.RegisterRequest;
+import com.hogiabao7725.barofy.dto.auth.response.AuthResponse;
 import com.hogiabao7725.barofy.dto.auth.response.RegisterResponse;
 import com.hogiabao7725.barofy.entity.User;
 import com.hogiabao7725.barofy.enums.UserRole;
@@ -8,13 +10,21 @@ import com.hogiabao7725.barofy.enums.UserStatus;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.UserMapper;
+import com.hogiabao7725.barofy.security.jwt.JwtTokenProvider;
+import com.hogiabao7725.barofy.security.jwt.TokenClaims;
+import com.hogiabao7725.barofy.security.userdetails.CustomUserDetails;
 import com.hogiabao7725.barofy.service.AuthService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.UserService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.Objects;
 
 @Service
 @RequiredArgsConstructor
@@ -26,6 +36,8 @@ public class AuthServiceImpl implements AuthService {
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final ObjectStorageService objectStorageService;
+    private final AuthenticationManager authenticationManager;
+    private final JwtTokenProvider jwtTokenProvider;
 
     @Override
     @Transactional
@@ -45,5 +57,23 @@ public class AuthServiceImpl implements AuthService {
 
         String imageUrl = objectStorageService.getPublicUrl(user.getImageKey());
         return userMapper.toResponse(user, imageUrl);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AuthResponse login(LoginRequest request) {
+        Authentication authentication = authenticationManager.authenticate(
+          new UsernamePasswordAuthenticationToken(request.email(), request.password())
+        );
+
+        CustomUserDetails userDetails = (CustomUserDetails) Objects.requireNonNull(authentication.getPrincipal());
+        User user = userDetails.getUser();
+
+        TokenClaims claims = new TokenClaims(user.getId(), user.getEmail(), user.getRole().name());
+
+        String accessToken = jwtTokenProvider.generateToken(claims);
+
+        String imageUrl = objectStorageService.getPublicUrl(user.getImageKey());
+        return new AuthResponse(accessToken, userMapper.toSummaryResponse(user, imageUrl));
     }
 }
