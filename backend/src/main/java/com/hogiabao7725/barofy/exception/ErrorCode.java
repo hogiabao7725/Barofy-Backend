@@ -10,6 +10,7 @@ public enum ErrorCode {
     INVALID_INPUT("Invalid input", HttpStatus.BAD_REQUEST),
 
     // === Authentication ===
+    AUTH_EMAIL_ALREADY_EXISTS("Email is already registered", HttpStatus.CONFLICT),
     AUTH_ACCESS_TOKEN_EXPIRED("Access token expired", HttpStatus.UNAUTHORIZED),
     AUTH_ACCESS_TOKEN_INVALID("Invalid access token", HttpStatus.UNAUTHORIZED),
     AUTH_UNAUTHORIZED("Authentication required", HttpStatus.UNAUTHORIZED),
