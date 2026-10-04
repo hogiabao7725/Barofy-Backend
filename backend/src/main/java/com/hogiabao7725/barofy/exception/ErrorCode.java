@@ -10,14 +10,15 @@ public enum ErrorCode {
     INVALID_INPUT("Invalid input", HttpStatus.BAD_REQUEST),
 
     // === Authentication ===
+    AUTH_EMAIL_ALREADY_EXISTS("Email is already registered", HttpStatus.CONFLICT),
     AUTH_ACCESS_TOKEN_EXPIRED("Access token expired", HttpStatus.UNAUTHORIZED),
     AUTH_ACCESS_TOKEN_INVALID("Invalid access token", HttpStatus.UNAUTHORIZED),
+    AUTH_REFRESH_TOKEN_INVALID("Refresh token is invalid or expired", HttpStatus.UNAUTHORIZED),
     AUTH_UNAUTHORIZED("Authentication required", HttpStatus.UNAUTHORIZED),
+    AUTH_INVALID_CREDENTIALS("Invalid email or password", HttpStatus.UNAUTHORIZED),
     AUTH_FORBIDDEN("Access denied", HttpStatus.FORBIDDEN),
-
-    // === Clerk Webhook ===
-    WEBHOOK_CLERK_INVALID_SIGNATURE("Invalid Clerk webhook signature", HttpStatus.UNAUTHORIZED),
-    WEBHOOK_CLERK_INVALID_PAYLOAD("Invalid Clerk webhook payload format", HttpStatus.BAD_REQUEST),
+    AUTH_USER_INACTIVE("User is inactive", HttpStatus.FORBIDDEN),
+    AUTH_USER_BANNED("User is banned", HttpStatus.FORBIDDEN),
 
     // === User ===
     USER_NOT_FOUND("User not found", HttpStatus.NOT_FOUND),

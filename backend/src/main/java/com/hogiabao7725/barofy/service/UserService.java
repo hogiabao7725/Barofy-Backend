@@ -1,22 +1,18 @@
 package com.hogiabao7725.barofy.service;
 
-import com.hogiabao7725.barofy.dto.response.UserDetailResponse;
 import com.hogiabao7725.barofy.entity.User;
-import com.hogiabao7725.barofy.enums.UserRole;
 
 import java.util.Optional;
+import java.util.UUID;
 
 public interface UserService {
 
-    // APIs
-    UserDetailResponse getProfileByClerkId(String clerkId);
+    // Internals
+    boolean existsByEmail(String email);
 
-    // Internal
-    Optional<UserRole> findUserRoleByClerkId(String clerkId);
+    Optional<User> findByEmail(String email);
 
-    Optional<User> findByClerkId(String clerkId);
+    Optional<User> findById(UUID id);
 
     User save(User user);
-
-    void delete(User user);
 }

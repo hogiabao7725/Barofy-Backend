@@ -6,9 +6,12 @@ import lombok.experimental.UtilityClass;
 public class SecurityEndpoints {
 
     public static final String[] PUBLIC_URLS = {
-            // Webhooks (Clerk, Stripe)
+            // Webhooks
             "/webhooks/**",
             "/payment/webhook",
+
+            // Security
+            "/auth/**",
 
             // Swagger / OpenAPI
             "/swagger-ui/**",

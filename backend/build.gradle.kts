@@ -30,12 +30,13 @@ dependencies {
 	implementation("org.springframework.boot:spring-boot-starter-security")
 	testImplementation("org.springframework.boot:spring-boot-starter-security-test")
 
-	// OAuth2
-	implementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server")
-	testImplementation("org.springframework.boot:spring-boot-starter-security-oauth2-resource-server-test")
+	// Redis
+	implementation("org.springframework.boot:spring-boot-starter-data-redis")
 
-	// Svix
-	implementation("com.svix:svix:2.5.0")
+	// JWT
+	implementation("io.jsonwebtoken:jjwt-api:0.13.0")
+	runtimeOnly("io.jsonwebtoken:jjwt-impl:0.13.0")
+	runtimeOnly("io.jsonwebtoken:jjwt-jackson:0.13.0")
 
 	// Datasource
 	implementation("org.springframework.boot:spring-boot-starter-data-jpa")

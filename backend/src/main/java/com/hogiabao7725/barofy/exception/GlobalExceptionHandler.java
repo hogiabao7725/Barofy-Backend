@@ -1,12 +1,15 @@
 package com.hogiabao7725.barofy.exception;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
-import org.springframework.security.oauth2.jwt.JwtValidationException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -14,14 +17,15 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 @RestControllerAdvice
 @Slf4j
 public class GlobalExceptionHandler {
 
+    // ============================
     // Custom Application Exception
+    // ============================
     @ExceptionHandler(AppException.class)
     public ResponseEntity<ApiResponse<Void>> handleAppException(AppException ex) {
         ErrorCode errorCode = ex.getErrorCode();
@@ -37,7 +41,9 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(errorCode.name(), ex.getMessage()));
     }
 
+    // ==================================
     // Data Validation Exception (@Valid)
+    // ==================================
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(MethodArgumentNotValidException ex) {
         Map<String, String> errors = new HashMap<>();
@@ -58,14 +64,18 @@ public class GlobalExceptionHandler {
                 ));
     }
 
+    // ==================================
     // Multipart / Upload Limit Exception
+    // ==================================
     @ExceptionHandler(MaxUploadSizeExceededException.class)
     public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
         log.warn("Upload size exceeded limit: {}", ex.getMessage());
         return buildResponse(ErrorCode.FILE_MAX_SIZE_EXCEEDED);
     }
 
-    // Other (Spring security, oauth2,...)
+    // ==================================
+    // Other (Spring security, JWT,...)
+    // ==================================
     @ExceptionHandler(AccessDeniedException.class)
     public ResponseEntity<ApiResponse<Void>> handleAccessDenied(AccessDeniedException ex) {
         log.warn("Access denied: {}", ex.getMessage());
@@ -78,17 +88,40 @@ public class GlobalExceptionHandler {
         return buildResponse(ErrorCode.AUTH_UNAUTHORIZED);
     }
 
-    @ExceptionHandler(OAuth2AuthenticationException.class)
-    public ResponseEntity<ApiResponse<Void>> handleOAuth2Authentication(OAuth2AuthenticationException ex) {
-        log.warn("OAuth2 authentication error: {}", ex.getMessage());
-        if (ex.getCause() instanceof JwtValidationException
-                || (ex.getMessage() != null && ex.getMessage().toLowerCase().contains("expired"))) {
-            return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_EXPIRED);
-        }
+    @ExceptionHandler(BadCredentialsException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBadCredentials(BadCredentialsException ex) {
+        log.warn("Bad credentials: {}", ex.getMessage());
+        return buildResponse(ErrorCode.AUTH_INVALID_CREDENTIALS);
+    }
+
+    @ExceptionHandler(DisabledException.class)
+    public ResponseEntity<ApiResponse<Void>> handleDisabledAccount(DisabledException ex) {
+        log.warn("Account disabled: {}", ex.getMessage());
+        return buildResponse(ErrorCode.AUTH_USER_INACTIVE);
+    }
+
+    @ExceptionHandler(LockedException.class)
+    public ResponseEntity<ApiResponse<Void>> handleLockedAccount(LockedException ex) {
+        log.warn("Account locked: {}", ex.getMessage());
+        return buildResponse(ErrorCode.AUTH_USER_BANNED);
+    }
+
+    // Jwt
+    @ExceptionHandler(ExpiredJwtException.class)
+    public ResponseEntity<ApiResponse<Void>> handleExpiredJwtException(ExpiredJwtException ex) {
+        log.warn("JWT expired: {}", ex.getMessage());
+        return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_EXPIRED);
+    }
+
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<ApiResponse<Void>> handleJwtException(JwtException ex) {
+        log.warn("JWT invalid: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_INVALID);
     }
 
+    // ==================================
     // Fallback Exception
+    // ==================================
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleAll(Exception ex) {
         log.error("Unhandled internal server error: ", ex);
