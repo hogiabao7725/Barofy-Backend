@@ -4,7 +4,7 @@ import com.hogiabao7725.barofy.dto.user.response.UserSummaryResponse;
 
 public record AuthResponse(
         String accessToken,
-//        String refreshToken,
+        String refreshToken,
         UserSummaryResponse user
 ) {
 }

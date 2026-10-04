@@ -30,4 +30,6 @@ public class AuthController {
         AuthResponse response = authService.login(request);
         return ApiResponse.success("Login successful", response);
     }
+
+
 }

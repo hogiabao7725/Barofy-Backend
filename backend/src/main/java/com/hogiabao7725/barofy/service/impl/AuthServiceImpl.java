@@ -15,6 +15,7 @@ import com.hogiabao7725.barofy.security.jwt.TokenClaims;
 import com.hogiabao7725.barofy.security.userdetails.CustomUserDetails;
 import com.hogiabao7725.barofy.service.AuthService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
+import com.hogiabao7725.barofy.service.RefreshTokenService;
 import com.hogiabao7725.barofy.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -38,6 +39,7 @@ public class AuthServiceImpl implements AuthService {
     private final ObjectStorageService objectStorageService;
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
+    private final RefreshTokenService refreshTokenService;
 
     @Override
     @Transactional
@@ -72,8 +74,9 @@ public class AuthServiceImpl implements AuthService {
         TokenClaims claims = new TokenClaims(user.getId(), user.getEmail(), user.getRole().name());
 
         String accessToken = jwtTokenProvider.generateToken(claims);
+        String refreshToken = refreshTokenService.create(user.getId().toString());
 
         String imageUrl = objectStorageService.getPublicUrl(user.getImageKey());
-        return new AuthResponse(accessToken, userMapper.toSummaryResponse(user, imageUrl));
+        return new AuthResponse(accessToken, refreshToken, userMapper.toSummaryResponse(user, imageUrl));
     }
 }
