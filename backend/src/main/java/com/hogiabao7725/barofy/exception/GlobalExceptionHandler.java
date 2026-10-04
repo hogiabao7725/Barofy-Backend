@@ -1,6 +1,8 @@
 package com.hogiabao7725.barofy.exception;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
+import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.AccessDeniedException;
@@ -99,6 +101,17 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(LockedException.class)
     public ResponseEntity<ApiResponse<Void>> handleLockedAccount(LockedException ex) {
         return buildResponse(ErrorCode.AUTH_USER_BANNED);
+    }
+
+    // Jwt
+    @ExceptionHandler(ExpiredJwtException.class)
+    public ResponseEntity<ApiResponse<Void>> handleExpiredJwtException(ExpiredJwtException ex) {
+        return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_EXPIRED);
+    }
+
+    @ExceptionHandler(JwtException.class)
+    public ResponseEntity<ApiResponse<Void>> handleJwtException(JwtException ex) {
+        return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_INVALID);
     }
 
     // ==================================

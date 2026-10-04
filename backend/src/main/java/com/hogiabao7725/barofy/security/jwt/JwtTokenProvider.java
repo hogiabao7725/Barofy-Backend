@@ -31,8 +31,8 @@ public class JwtTokenProvider {
         Instant expiration = now.plus(jwtProperties.accessExpiration());
 
         return Jwts.builder()
-                .subject(claims.email())
-                .claim("userId", claims.userId())
+                .subject(claims.userId().toString())
+                .claim("email", claims.email())
                 .claim("role", claims.role())
                 .issuedAt(Date.from(now))
                 .expiration(Date.from(expiration))
