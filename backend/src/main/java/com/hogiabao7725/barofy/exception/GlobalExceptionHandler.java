@@ -90,27 +90,32 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(BadCredentialsException.class)
     public ResponseEntity<ApiResponse<Void>> handleBadCredentials(BadCredentialsException ex) {
+        log.warn("Bad credentials: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_INVALID_CREDENTIALS);
     }
 
     @ExceptionHandler(DisabledException.class)
     public ResponseEntity<ApiResponse<Void>> handleDisabledAccount(DisabledException ex) {
+        log.warn("Account disabled: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_USER_INACTIVE);
     }
 
     @ExceptionHandler(LockedException.class)
     public ResponseEntity<ApiResponse<Void>> handleLockedAccount(LockedException ex) {
+        log.warn("Account locked: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_USER_BANNED);
     }
 
     // Jwt
     @ExceptionHandler(ExpiredJwtException.class)
     public ResponseEntity<ApiResponse<Void>> handleExpiredJwtException(ExpiredJwtException ex) {
+        log.warn("JWT expired: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_EXPIRED);
     }
 
     @ExceptionHandler(JwtException.class)
     public ResponseEntity<ApiResponse<Void>> handleJwtException(JwtException ex) {
+        log.warn("JWT invalid: {}", ex.getMessage());
         return buildResponse(ErrorCode.AUTH_ACCESS_TOKEN_INVALID);
     }
 

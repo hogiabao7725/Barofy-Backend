@@ -2,12 +2,14 @@ package com.hogiabao7725.barofy.security.jwt;
 
 import com.hogiabao7725.barofy.config.properties.JwtProperties;
 import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
-import io.jsonwebtoken.security.Keys;
 import io.jsonwebtoken.io.Decoders;
+import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Component;
 
 import javax.crypto.SecretKey;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
 
@@ -51,5 +53,19 @@ public class JwtTokenProvider {
                 .build()
                 .parseSignedClaims(token)
                 .getPayload();
+    }
+
+    /**
+     * Calculates the remaining lifetime of the JWT token.
+     * <p>
+     * Returns Duration. ZERO if token is expired.
+     */
+    public Duration getRemainingTtl(String token) {
+        try {
+            Claims claims = parseToken(token);
+            return Duration.between(Instant.now(), claims.getExpiration().toInstant());
+        } catch (JwtException ex) {
+            return Duration.ZERO;
+        }
     }
 }

@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.security.jwt;
 
+import com.hogiabao7725.barofy.service.TokenBlacklistService;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
@@ -29,6 +30,7 @@ import java.util.UUID;
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
+    private final TokenBlacklistService tokenBlacklistService;
 
     @Qualifier("handlerExceptionResolver")
     private final HandlerExceptionResolver handlerExceptionResolver;
@@ -52,6 +54,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         try {
             if (SecurityContextHolder.getContext().getAuthentication() == null) {
                 Claims claims = jwtTokenProvider.parseToken(jwtToken);
+
+                if (tokenBlacklistService.contains(jwtToken)) {
+                    throw new JwtException("Token has been revoked");
+                }
+
                 String userIdStr = claims.getSubject();
 
                 if (StringUtils.hasText(userIdStr)) {

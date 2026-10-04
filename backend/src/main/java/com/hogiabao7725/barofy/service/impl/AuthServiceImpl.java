@@ -16,10 +16,7 @@ import com.hogiabao7725.barofy.mapper.UserMapper;
 import com.hogiabao7725.barofy.security.jwt.JwtTokenProvider;
 import com.hogiabao7725.barofy.security.jwt.TokenClaims;
 import com.hogiabao7725.barofy.security.userdetails.CustomUserDetails;
-import com.hogiabao7725.barofy.service.AuthService;
-import com.hogiabao7725.barofy.service.ObjectStorageService;
-import com.hogiabao7725.barofy.service.RefreshTokenService;
-import com.hogiabao7725.barofy.service.UserService;
+import com.hogiabao7725.barofy.service.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -27,7 +24,9 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
+import java.time.Duration;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -44,6 +43,7 @@ public class AuthServiceImpl implements AuthService {
     private final AuthenticationManager authenticationManager;
     private final JwtTokenProvider jwtTokenProvider;
     private final RefreshTokenService refreshTokenService;
+    private final TokenBlacklistService tokenBlacklistService;
 
     @Override
     @Transactional
@@ -109,5 +109,19 @@ public class AuthServiceImpl implements AuthService {
         String newRefreshToken = refreshTokenService.create(user.getId().toString());
 
         return new TokenResponse(newAccessToken, newRefreshToken);
+    }
+
+    @Override
+    public void logout(RefreshTokenRequest request, String accessToken) {
+        if (StringUtils.hasText(request.refreshToken())) {
+            refreshTokenService.revoke(request.refreshToken());
+        }
+
+        if (StringUtils.hasText(accessToken)) {
+            Duration remainingTtl = jwtTokenProvider.getRemainingTtl(accessToken);
+            if (remainingTtl.isPositive()) {
+                tokenBlacklistService.add(accessToken, remainingTtl);
+            }
+        }
     }
 }

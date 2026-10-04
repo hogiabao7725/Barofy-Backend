@@ -10,7 +10,9 @@ import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.service.AuthService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.util.StringUtils;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -37,5 +39,22 @@ public class AuthController {
     public ApiResponse<TokenResponse> refresh(@Valid @RequestBody RefreshTokenRequest request) {
         TokenResponse response = authService.refresh(request);
         return ApiResponse.success("Refresh token successful", response);
+    }
+
+    @PostMapping("/logout")
+    public ApiResponse<Void> logout(
+            @Valid @RequestBody RefreshTokenRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+    ) {
+        String accessToken = extractBearerToken(authHeader);
+        authService.logout(request, accessToken);
+        return ApiResponse.success("Logout successful");
+    }
+
+    private String extractBearerToken(String authHeader) {
+        if (StringUtils.hasText(authHeader) && authHeader.startsWith("Bearer ")) {
+            return authHeader.substring(7);
+        }
+        return null;
     }
 }

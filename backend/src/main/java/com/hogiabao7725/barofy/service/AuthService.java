@@ -14,4 +14,6 @@ public interface AuthService {
     AuthResponse login(LoginRequest request);
 
     TokenResponse refresh(RefreshTokenRequest request);
+
+    void logout(RefreshTokenRequest request, String accessToken);
 }
