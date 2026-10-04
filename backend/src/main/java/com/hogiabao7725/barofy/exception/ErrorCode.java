@@ -13,6 +13,7 @@ public enum ErrorCode {
     AUTH_EMAIL_ALREADY_EXISTS("Email is already registered", HttpStatus.CONFLICT),
     AUTH_ACCESS_TOKEN_EXPIRED("Access token expired", HttpStatus.UNAUTHORIZED),
     AUTH_ACCESS_TOKEN_INVALID("Invalid access token", HttpStatus.UNAUTHORIZED),
+    AUTH_REFRESH_TOKEN_INVALID("Refresh token is invalid or expired", HttpStatus.UNAUTHORIZED),
     AUTH_UNAUTHORIZED("Authentication required", HttpStatus.UNAUTHORIZED),
     AUTH_INVALID_CREDENTIALS("Invalid email or password", HttpStatus.UNAUTHORIZED),
     AUTH_FORBIDDEN("Access denied", HttpStatus.FORBIDDEN),

@@ -1,9 +1,12 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.auth.request.LoginRequest;
+import com.hogiabao7725.barofy.dto.auth.request.RefreshTokenRequest;
 import com.hogiabao7725.barofy.dto.auth.request.RegisterRequest;
 import com.hogiabao7725.barofy.dto.auth.response.AuthResponse;
 import com.hogiabao7725.barofy.dto.auth.response.RegisterResponse;
+import com.hogiabao7725.barofy.dto.auth.response.TokenResponse;
+import com.hogiabao7725.barofy.dto.user.response.UserSummaryResponse;
 import com.hogiabao7725.barofy.entity.User;
 import com.hogiabao7725.barofy.enums.UserRole;
 import com.hogiabao7725.barofy.enums.UserStatus;
@@ -26,6 +29,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Objects;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -62,7 +66,7 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public AuthResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
           new UsernamePasswordAuthenticationToken(request.email(), request.password())
@@ -72,11 +76,38 @@ public class AuthServiceImpl implements AuthService {
         User user = userDetails.getUser();
 
         TokenClaims claims = new TokenClaims(user.getId(), user.getEmail(), user.getRole().name());
-
         String accessToken = jwtTokenProvider.generateToken(claims);
         String refreshToken = refreshTokenService.create(user.getId().toString());
 
         String imageUrl = objectStorageService.getPublicUrl(user.getImageKey());
-        return new AuthResponse(accessToken, refreshToken, userMapper.toSummaryResponse(user, imageUrl));
+        TokenResponse tokenResponse = new TokenResponse(accessToken, refreshToken);
+        UserSummaryResponse userResponse = userMapper.toSummaryResponse(user, imageUrl);
+
+        return new AuthResponse(tokenResponse, userResponse );
+    }
+
+    @Override
+    public TokenResponse refresh(RefreshTokenRequest request) {
+        String userIdStr = refreshTokenService.getPayload(request.refreshToken())
+                .orElseThrow(() -> new AppException(ErrorCode.AUTH_REFRESH_TOKEN_INVALID));
+
+        refreshTokenService.revoke(request.refreshToken());
+
+        UUID userId = UUID.fromString(userIdStr);
+        User user = userService.findById(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.USER_NOT_FOUND));
+
+        if (user.getStatus() == UserStatus.BANNED) {
+            throw new AppException(ErrorCode.AUTH_USER_BANNED);
+        }
+        if (user.getStatus() == UserStatus.INACTIVE) {
+            throw new AppException(ErrorCode.AUTH_USER_INACTIVE);
+        }
+
+        TokenClaims claims = new TokenClaims(user.getId(), user.getEmail(), user.getRole().name());
+        String newAccessToken = jwtTokenProvider.generateToken(claims);
+        String newRefreshToken = refreshTokenService.create(user.getId().toString());
+
+        return new TokenResponse(newAccessToken, newRefreshToken);
     }
 }
