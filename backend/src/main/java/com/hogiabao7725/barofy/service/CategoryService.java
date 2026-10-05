@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service;
 
+import com.hogiabao7725.barofy.dto.category.request.AdminCategoryRequest;
 import com.hogiabao7725.barofy.dto.category.response.AdminCategoryDetailResponse;
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 
@@ -15,4 +16,6 @@ public interface CategoryService {
     List<AdminCategoryDetailResponse> getAllCategoriesForAdmin();
 
     AdminCategoryDetailResponse getCategoryByIdForAdmin(UUID id);
+
+    AdminCategoryDetailResponse createCategory(AdminCategoryRequest request);
 }

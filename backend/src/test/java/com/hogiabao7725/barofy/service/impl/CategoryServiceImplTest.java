@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.category.request.AdminCategoryRequest;
 import com.hogiabao7725.barofy.dto.category.response.AdminCategoryDetailResponse;
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
@@ -278,6 +279,121 @@ class CategoryServiceImplTest {
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
 
             verify(categoryRepository, times(1)).findById(categoryId);
+            verifyNoInteractions(objectStorageService);
+            verifyNoInteractions(categoryMapper);
+        }
+    }
+
+    @Nested
+    @DisplayName("createCategory()")
+    class CreateCategoryTests {
+
+        @Test
+        @DisplayName("Should successfully create category when request is valid and name is unique")
+        void shouldCreateCategorySuccessfully() {
+            AdminCategoryRequest request = new AdminCategoryRequest(
+                    "  Books & Stationery  ",
+                    "  categories/books.png  ",
+                    "  Books, notebooks and pens  ",
+                    true
+            );
+
+            UUID generatedId = UUID.randomUUID();
+            Instant now = Instant.now();
+            Category savedCategory = Category.builder()
+                    .id(generatedId)
+                    .name("Books & Stationery")
+                    .imageKey("categories/books.png")
+                    .description("Books, notebooks and pens")
+                    .isActive(true)
+                    .build();
+
+            AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
+                    generatedId, "Books & Stationery", "https://cdn.example.com/books.png",
+                    "Books, notebooks and pens", true, now, now
+            );
+
+            when(categoryRepository.existsByNameIgnoreCase("Books & Stationery")).thenReturn(false);
+            when(categoryMapper.toEntity(request)).thenReturn(savedCategory);
+            when(categoryRepository.save(savedCategory)).thenReturn(savedCategory);
+            when(objectStorageService.getPublicUrl("categories/books.png")).thenReturn("https://cdn.example.com/books.png");
+            when(categoryMapper.toAdminDetailResponse(savedCategory, "https://cdn.example.com/books.png")).thenReturn(expectedResponse);
+
+            AdminCategoryDetailResponse result = categoryService.createCategory(request);
+
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(generatedId);
+            assertThat(result.name()).isEqualTo("Books & Stationery");
+            assertThat(result.imageUrl()).isEqualTo("https://cdn.example.com/books.png");
+            assertThat(result.isActive()).isTrue();
+
+            verify(categoryRepository, times(1)).existsByNameIgnoreCase("Books & Stationery");
+            verify(categoryMapper, times(1)).toEntity(request);
+            verify(categoryRepository, times(1)).save(savedCategory);
+            verify(objectStorageService, times(1)).getPublicUrl("categories/books.png");
+            verify(categoryMapper, times(1)).toAdminDetailResponse(savedCategory, "https://cdn.example.com/books.png");
+        }
+
+        @Test
+        @DisplayName("Should normalize blank imageKey and description to null")
+        void shouldNormalizeBlanksToNull() {
+            AdminCategoryRequest request = new AdminCategoryRequest(
+                    "Toys",
+                    "   ",
+                    "   ",
+                    false
+            );
+
+            UUID generatedId = UUID.randomUUID();
+            Instant now = Instant.now();
+            Category savedCategory = Category.builder()
+                    .id(generatedId)
+                    .name("Toys")
+                    .imageKey(null)
+                    .description(null)
+                    .isActive(false)
+                    .build();
+
+            AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
+                    generatedId, "Toys", null, null, false, now, now
+            );
+
+            when(categoryRepository.existsByNameIgnoreCase("Toys")).thenReturn(false);
+            when(categoryMapper.toEntity(request)).thenReturn(savedCategory);
+            when(categoryRepository.save(savedCategory)).thenReturn(savedCategory);
+            when(objectStorageService.getPublicUrl(null)).thenReturn(null);
+            when(categoryMapper.toAdminDetailResponse(savedCategory, null)).thenReturn(expectedResponse);
+
+            AdminCategoryDetailResponse result = categoryService.createCategory(request);
+
+            assertThat(result).isNotNull();
+            assertThat(result.name()).isEqualTo("Toys");
+            assertThat(result.imageUrl()).isNull();
+            assertThat(result.isActive()).isFalse();
+
+            verify(categoryRepository, times(1)).existsByNameIgnoreCase("Toys");
+            verify(categoryMapper, times(1)).toEntity(request);
+            verify(categoryRepository, times(1)).save(savedCategory);
+        }
+
+        @Test
+        @DisplayName("Should throw CATEGORY_NAME_ALREADY_EXISTS when category name already exists case-insensitively")
+        void shouldThrowExceptionWhenCategoryNameAlreadyExists() {
+            AdminCategoryRequest request = new AdminCategoryRequest(
+                    "fashion",
+                    null,
+                    null,
+                    true
+            );
+
+            when(categoryRepository.existsByNameIgnoreCase("fashion")).thenReturn(true);
+
+            assertThatThrownBy(() -> categoryService.createCategory(request))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NAME_ALREADY_EXISTS);
+
+            verify(categoryRepository, times(1)).existsByNameIgnoreCase("fashion");
+            verify(categoryRepository, never()).save(any());
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(categoryMapper);
         }

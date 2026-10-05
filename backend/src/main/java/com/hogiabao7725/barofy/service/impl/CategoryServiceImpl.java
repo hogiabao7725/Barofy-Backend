@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.category.request.AdminCategoryRequest;
 import com.hogiabao7725.barofy.dto.category.response.AdminCategoryDetailResponse;
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
@@ -66,5 +67,17 @@ public class CategoryServiceImpl implements CategoryService {
 
         String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
         return categoryMapper.toAdminDetailResponse(category, imageUrl);
+    }
+
+    @Override
+    @Transactional
+    public AdminCategoryDetailResponse createCategory(AdminCategoryRequest request) {
+        if (categoryRepository.existsByNameIgnoreCase(request.name())) {
+            throw new AppException(ErrorCode.CATEGORY_NAME_ALREADY_EXISTS);
+        }
+        Category category = categoryMapper.toEntity(request);
+        Category savedCategory = categoryRepository.save(category);
+        String imageUrl = objectStorageService.getPublicUrl(savedCategory.getImageKey());
+        return categoryMapper.toAdminDetailResponse(savedCategory, imageUrl);
     }
 }
