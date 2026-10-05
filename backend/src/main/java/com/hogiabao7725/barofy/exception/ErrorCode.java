@@ -33,7 +33,12 @@ public enum ErrorCode {
     // === Product ===
     PRODUCT_NOT_FOUND("Product not found", HttpStatus.NOT_FOUND),
     PRODUCT_IMAGE_REQUIRED("At least one image is required", HttpStatus.BAD_REQUEST),
-    PRODUCT_IMAGE_MAX_EXCEEDED("Maximum 3 images allowed", HttpStatus.BAD_REQUEST);
+    PRODUCT_IMAGE_MAX_EXCEEDED("Maximum 3 images allowed", HttpStatus.BAD_REQUEST),
+
+    // === Category ===
+    CATEGORY_NOT_FOUND("Category not found", HttpStatus.NOT_FOUND),
+    CATEGORY_NAME_ALREADY_EXISTS("Category name already exists", HttpStatus.CONFLICT),
+    CATEGORY_HAS_PRODUCTS("Cannot delete category because it contains active products", HttpStatus.CONFLICT);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;
