@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.category.response.AdminCategoryDetailResponse;
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.exception.AppException;
@@ -15,6 +16,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
@@ -153,6 +155,76 @@ class CategoryServiceImplTest {
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
 
             verify(categoryRepository, times(1)).findByIdAndIsActiveTrue(categoryId);
+            verifyNoInteractions(objectStorageService);
+            verifyNoInteractions(categoryMapper);
+        }
+    }
+
+    @Nested
+    @DisplayName("getAllCategoriesForAdmin()")
+    class GetAllCategoriesForAdminTests {
+
+        @Test
+        @DisplayName("Should return all categories (active and inactive) ordered by createdAt desc")
+        void shouldReturnAllCategoriesForAdmin() {
+            UUID id1 = UUID.randomUUID();
+            UUID id2 = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Category cat1 = Category.builder()
+                    .id(id1)
+                    .name("Fashion")
+                    .imageKey("categories/fashion.png")
+                    .description("Clothing and shoes")
+                    .isActive(true)
+                    .build();
+
+            Category cat2 = Category.builder()
+                    .id(id2)
+                    .name("Old Category")
+                    .imageKey(null)
+                    .description("Archived")
+                    .isActive(false)
+                    .build();
+
+            AdminCategoryDetailResponse response1 = new AdminCategoryDetailResponse(
+                    id1, "Fashion", "https://cdn.example.com/fashion.png", "Clothing and shoes", true, now, now
+            );
+            AdminCategoryDetailResponse response2 = new AdminCategoryDetailResponse(
+                    id2, "Old Category", null, "Archived", false, now, now
+            );
+
+            when(categoryRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(List.of(cat1, cat2));
+            when(objectStorageService.getPublicUrl("categories/fashion.png")).thenReturn("https://cdn.example.com/fashion.png");
+            when(objectStorageService.getPublicUrl(null)).thenReturn(null);
+
+            when(categoryMapper.toAdminDetailResponse(cat1, "https://cdn.example.com/fashion.png")).thenReturn(response1);
+            when(categoryMapper.toAdminDetailResponse(cat2, null)).thenReturn(response2);
+
+            List<AdminCategoryDetailResponse> result = categoryService.getAllCategoriesForAdmin();
+
+            assertThat(result).hasSize(2);
+            assertThat(result.get(0).name()).isEqualTo("Fashion");
+            assertThat(result.get(0).isActive()).isTrue();
+            assertThat(result.get(1).name()).isEqualTo("Old Category");
+            assertThat(result.get(1).isActive()).isFalse();
+
+            verify(categoryRepository, times(1)).findAllByOrderByUpdatedAtDesc();
+            verify(objectStorageService, times(1)).getPublicUrl("categories/fashion.png");
+            verify(objectStorageService, times(1)).getPublicUrl(null);
+            verify(categoryMapper, times(1)).toAdminDetailResponse(cat1, "https://cdn.example.com/fashion.png");
+            verify(categoryMapper, times(1)).toAdminDetailResponse(cat2, null);
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no categories exist in database")
+        void shouldReturnEmptyListWhenNoCategoriesExist() {
+            when(categoryRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(Collections.emptyList());
+
+            List<AdminCategoryDetailResponse> result = categoryService.getAllCategoriesForAdmin();
+
+            assertThat(result).isEmpty();
+            verify(categoryRepository, times(1)).findAllByOrderByUpdatedAtDesc();
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(categoryMapper);
         }

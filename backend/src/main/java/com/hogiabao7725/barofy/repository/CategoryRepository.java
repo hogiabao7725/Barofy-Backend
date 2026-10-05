@@ -12,4 +12,6 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
     List<Category> findAllByIsActiveTrueOrderByNameAsc();
 
     Optional<Category> findByIdAndIsActiveTrue(UUID id);
+
+    List<Category> findAllByOrderByUpdatedAtDesc();
 }

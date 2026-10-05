@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.category.response.AdminCategoryDetailResponse;
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.exception.AppException;
@@ -43,5 +44,17 @@ public class CategoryServiceImpl implements CategoryService {
 
         String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
         return categoryMapper.toSummaryResponse(category, imageUrl);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdminCategoryDetailResponse> getAllCategoriesForAdmin() {
+        return categoryRepository.findAllByOrderByUpdatedAtDesc()
+                .stream()
+                .map(category -> categoryMapper.toAdminDetailResponse(
+                        category,
+                        objectStorageService.getPublicUrl(category.getImageKey())
+                ))
+                .toList();
     }
 }
