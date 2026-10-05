@@ -26,6 +26,7 @@ public enum ErrorCode {
     // === File Storage ===
     FILE_EMPTY("Uploaded file must not be empty", HttpStatus.BAD_REQUEST),
     FILE_INVALID_PATH("Invalid file path", HttpStatus.BAD_REQUEST),
+    FILE_INVALID_TYPE("Invalid file type", HttpStatus.BAD_REQUEST),
     FILE_MAX_SIZE_EXCEEDED("File size limit exceeded", HttpStatus.BAD_REQUEST),
     FILE_UPLOAD_FAILED("Failed to upload file", HttpStatus.INTERNAL_SERVER_ERROR),
     FILE_DELETE_FAILED("Failed to delete file", HttpStatus.INTERNAL_SERVER_ERROR),
