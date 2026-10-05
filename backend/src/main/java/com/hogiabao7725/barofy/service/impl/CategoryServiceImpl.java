@@ -57,4 +57,14 @@ public class CategoryServiceImpl implements CategoryService {
                 ))
                 .toList();
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminCategoryDetailResponse getCategoryByIdForAdmin(UUID id) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
+        return categoryMapper.toAdminDetailResponse(category, imageUrl);
+    }
 }

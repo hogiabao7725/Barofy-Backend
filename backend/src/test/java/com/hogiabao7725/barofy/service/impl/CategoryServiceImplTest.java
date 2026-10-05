@@ -229,4 +229,57 @@ class CategoryServiceImplTest {
             verifyNoInteractions(categoryMapper);
         }
     }
+
+    @Nested
+    @DisplayName("getCategoryByIdForAdmin()")
+    class GetCategoryByIdForAdminTests {
+
+        @Test
+        @DisplayName("Should return admin category detail when category exists (even if inactive)")
+        void shouldReturnCategoryDetailWhenCategoryExists() {
+            UUID categoryId = UUID.randomUUID();
+            Instant now = Instant.now();
+            Category category = Category.builder()
+                    .id(categoryId)
+                    .name("Fashion")
+                    .imageKey("categories/fashion.png")
+                    .description("Clothing and shoes")
+                    .isActive(false)
+                    .build();
+
+            AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
+                    categoryId, "Fashion", "https://cdn.example.com/fashion.png", "Clothing and shoes", false, now, now
+            );
+
+            when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(category));
+            when(objectStorageService.getPublicUrl("categories/fashion.png")).thenReturn("https://cdn.example.com/fashion.png");
+            when(categoryMapper.toAdminDetailResponse(category, "https://cdn.example.com/fashion.png")).thenReturn(expectedResponse);
+
+            AdminCategoryDetailResponse result = categoryService.getCategoryByIdForAdmin(categoryId);
+
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(categoryId);
+            assertThat(result.name()).isEqualTo("Fashion");
+            assertThat(result.isActive()).isFalse();
+
+            verify(categoryRepository, times(1)).findById(categoryId);
+            verify(objectStorageService, times(1)).getPublicUrl("categories/fashion.png");
+            verify(categoryMapper, times(1)).toAdminDetailResponse(category, "https://cdn.example.com/fashion.png");
+        }
+
+        @Test
+        @DisplayName("Should throw CATEGORY_NOT_FOUND when category does not exist in database")
+        void shouldThrowExceptionWhenCategoryNotFound() {
+            UUID categoryId = UUID.randomUUID();
+            when(categoryRepository.findById(categoryId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> categoryService.getCategoryByIdForAdmin(categoryId))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
+
+            verify(categoryRepository, times(1)).findById(categoryId);
+            verifyNoInteractions(objectStorageService);
+            verifyNoInteractions(categoryMapper);
+        }
+    }
 }

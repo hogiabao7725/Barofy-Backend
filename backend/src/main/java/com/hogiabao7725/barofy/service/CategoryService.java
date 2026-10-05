@@ -13,4 +13,6 @@ public interface CategoryService {
     CategorySummaryResponse getActiveCategoryById(UUID id);
 
     List<AdminCategoryDetailResponse> getAllCategoriesForAdmin();
+
+    AdminCategoryDetailResponse getCategoryByIdForAdmin(UUID id);
 }
