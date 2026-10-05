@@ -26,7 +26,8 @@ public class SecurityEndpoints {
     public static final String[] PUBLIC_GET_URLS = {
             "/products",
             "/products/**",
-            "/categories"
+            "/categories",
+            "/categories/**"
     };
 
     public static final String[] ADMIN_URLS = {

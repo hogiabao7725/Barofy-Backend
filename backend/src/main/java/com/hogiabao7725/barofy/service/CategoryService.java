@@ -3,8 +3,11 @@ package com.hogiabao7725.barofy.service;
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 
 import java.util.List;
+import java.util.UUID;
 
 public interface CategoryService {
 
     List<CategorySummaryResponse> getActiveCategories();
+
+    CategorySummaryResponse getActiveCategoryById(UUID id);
 }

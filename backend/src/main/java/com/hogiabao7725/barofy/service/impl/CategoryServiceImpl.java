@@ -1,6 +1,9 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
+import com.hogiabao7725.barofy.entity.Category;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.CategoryMapper;
 import com.hogiabao7725.barofy.repository.CategoryRepository;
 import com.hogiabao7725.barofy.service.CategoryService;
@@ -10,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -29,5 +33,15 @@ public class CategoryServiceImpl implements CategoryService {
                         objectStorageService.getPublicUrl(category.getImageKey())
                 ))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CategorySummaryResponse getActiveCategoryById(UUID id) {
+        Category category = categoryRepository.findByIdAndIsActiveTrue(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
+        return categoryMapper.toSummaryResponse(category, imageUrl);
     }
 }

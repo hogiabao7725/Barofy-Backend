@@ -2,6 +2,8 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.CategoryMapper;
 import com.hogiabao7725.barofy.repository.CategoryRepository;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
@@ -15,9 +17,11 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -97,6 +101,58 @@ class CategoryServiceImplTest {
 
             assertThat(result).isEmpty();
             verify(categoryRepository, times(1)).findAllByIsActiveTrueOrderByNameAsc();
+            verifyNoInteractions(objectStorageService);
+            verifyNoInteractions(categoryMapper);
+        }
+    }
+
+    @Nested
+    @DisplayName("getActiveCategoryById()")
+    class GetActiveCategoryByIdTests {
+
+        @Test
+        @DisplayName("Should return category summary when active category exists")
+        void shouldReturnCategoryWhenFoundAndActive() {
+            UUID categoryId = UUID.randomUUID();
+            Category category = Category.builder()
+                    .id(categoryId)
+                    .name("Fashion")
+                    .imageKey("categories/fashion.png")
+                    .description("Clothing and shoes")
+                    .isActive(true)
+                    .build();
+
+            CategorySummaryResponse expectedResponse = new CategorySummaryResponse(
+                    categoryId, "Fashion", "https://cdn.example.com/fashion.png", "Clothing and shoes"
+            );
+
+            when(categoryRepository.findByIdAndIsActiveTrue(categoryId)).thenReturn(Optional.of(category));
+            when(objectStorageService.getPublicUrl("categories/fashion.png")).thenReturn("https://cdn.example.com/fashion.png");
+            when(categoryMapper.toSummaryResponse(category, "https://cdn.example.com/fashion.png")).thenReturn(expectedResponse);
+
+            CategorySummaryResponse result = categoryService.getActiveCategoryById(categoryId);
+
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(categoryId);
+            assertThat(result.name()).isEqualTo("Fashion");
+            assertThat(result.imageUrl()).isEqualTo("https://cdn.example.com/fashion.png");
+
+            verify(categoryRepository, times(1)).findByIdAndIsActiveTrue(categoryId);
+            verify(objectStorageService, times(1)).getPublicUrl("categories/fashion.png");
+            verify(categoryMapper, times(1)).toSummaryResponse(category, "https://cdn.example.com/fashion.png");
+        }
+
+        @Test
+        @DisplayName("Should throw CATEGORY_NOT_FOUND when category does not exist or is inactive")
+        void shouldThrowExceptionWhenNotFoundOrInactive() {
+            UUID categoryId = UUID.randomUUID();
+            when(categoryRepository.findByIdAndIsActiveTrue(categoryId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> categoryService.getActiveCategoryById(categoryId))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
+
+            verify(categoryRepository, times(1)).findByIdAndIsActiveTrue(categoryId);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(categoryMapper);
         }
