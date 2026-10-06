@@ -5,10 +5,13 @@ import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 
 import java.util.List;
+import java.util.UUID;
 
 public interface ProductService {
 
     AdminProductDetailResponse createProduct(AdminProductRequest request);
 
     List<AdminProductSummaryResponse> getAllProductsForAdmin();
+
+    AdminProductDetailResponse getProductByIdForAdmin(UUID id);
 }

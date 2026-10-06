@@ -27,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -254,7 +255,7 @@ class ProductServiceImplTest {
                     true, BigDecimal.ZERO, 0, now, now
             );
 
-            when(productRepository.findAllWithCategoryForAdmin()).thenReturn(List.of(prod1, prod2));
+            when(productRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(List.of(prod1, prod2));
             when(objectStorageService.getPublicUrl("thumb1.png")).thenReturn("https://cdn.example.com/thumb1.png");
             when(objectStorageService.getPublicUrl("thumb2.png")).thenReturn("https://cdn.example.com/thumb2.png");
 
@@ -269,19 +270,119 @@ class ProductServiceImplTest {
             assertThat(results.get(1).name()).isEqualTo("Product 2");
             assertThat(results.get(1).imageUrl()).isEqualTo("https://cdn.example.com/thumb2.png");
 
-            verify(productRepository, times(1)).findAllWithCategoryForAdmin();
+            verify(productRepository, times(1)).findAllByOrderByUpdatedAtDesc();
             verifyNoInteractions(productImageRepository);
         }
 
         @Test
         @DisplayName("Should return empty list when no products exist without querying storage or mapper")
         void shouldReturnEmptyListWhenNoProductsExist() {
-            when(productRepository.findAllWithCategoryForAdmin()).thenReturn(List.of());
+            when(productRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(List.of());
 
             List<AdminProductSummaryResponse> results = productService.getAllProductsForAdmin();
 
             assertThat(results).isEmpty();
-            verify(productRepository, times(1)).findAllWithCategoryForAdmin();
+            verify(productRepository, times(1)).findAllByOrderByUpdatedAtDesc();
+            verifyNoInteractions(productImageRepository);
+            verifyNoInteractions(objectStorageService);
+            verifyNoInteractions(productMapper);
+        }
+    }
+
+    @Nested
+    @DisplayName("getProductByIdForAdmin()")
+    class GetProductByIdForAdminTests {
+
+        @Test
+        @DisplayName("Should return admin product detail when product exists")
+        void shouldReturnProductDetailWhenProductExists() {
+            UUID productId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Category category = Category.builder()
+                    .id(UUID.randomUUID())
+                    .name("Electronics")
+                    .build();
+
+            Product product = Product.builder()
+                    .id(productId)
+                    .name("Wireless Headphone")
+                    .description("Premium sound")
+                    .price(new BigDecimal("2500000"))
+                    .stock(30)
+                    .thumbnailKey("products/h1.png")
+                    .category(category)
+                    .active(true)
+                    .averageRating(new BigDecimal("4.80"))
+                    .totalReviews(25)
+                    .createdAt(now)
+                    .updatedAt(now)
+                    .build();
+
+            ProductImage img1 = ProductImage.builder()
+                    .id(UUID.randomUUID())
+                    .product(product)
+                    .imageKey("products/h1.png")
+                    .position(0)
+                    .build();
+            ProductImage img2 = ProductImage.builder()
+                    .id(UUID.randomUUID())
+                    .product(product)
+                    .imageKey("products/h2.png")
+                    .position(1)
+                    .build();
+
+            List<ProductImageResponse> imageResponses = List.of(
+                    new ProductImageResponse("products/h1.png", "https://cdn.example.com/products/h1.png"),
+                    new ProductImageResponse("products/h2.png", "https://cdn.example.com/products/h2.png")
+            );
+
+            AdminProductDetailResponse expectedResponse = new AdminProductDetailResponse(
+                    productId,
+                    "Wireless Headphone",
+                    "Premium sound",
+                    new CategoryBriefResponse(category.getId(), "Electronics"),
+                    new BigDecimal("2500000"),
+                    30,
+                    imageResponses,
+                    true,
+                    new BigDecimal("4.80"),
+                    25,
+                    now,
+                    now
+            );
+
+            when(productRepository.findWithCategoryById(productId)).thenReturn(Optional.of(product));
+            when(productImageRepository.findAllByProductIdOrderByPositionAsc(productId)).thenReturn(List.of(img1, img2));
+            when(objectStorageService.getPublicUrl("products/h1.png")).thenReturn("https://cdn.example.com/products/h1.png");
+            when(objectStorageService.getPublicUrl("products/h2.png")).thenReturn("https://cdn.example.com/products/h2.png");
+            when(productMapper.toAdminDetailResponse(product, imageResponses)).thenReturn(expectedResponse);
+
+            AdminProductDetailResponse result = productService.getProductByIdForAdmin(productId);
+
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(productId);
+            assertThat(result.name()).isEqualTo("Wireless Headphone");
+            assertThat(result.images()).hasSize(2);
+            assertThat(result.isActive()).isTrue();
+
+            verify(productRepository, times(1)).findWithCategoryById(productId);
+            verify(productImageRepository, times(1)).findAllByProductIdOrderByPositionAsc(productId);
+            verify(productMapper, times(1)).toAdminDetailResponse(product, imageResponses);
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when product does not exist")
+        void shouldThrowWhenProductNotFound() {
+            UUID productId = UUID.randomUUID();
+
+            when(productRepository.findWithCategoryById(productId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> productService.getProductByIdForAdmin(productId))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+            verify(productRepository, times(1)).findWithCategoryById(productId);
             verifyNoInteractions(productImageRepository);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(productMapper);

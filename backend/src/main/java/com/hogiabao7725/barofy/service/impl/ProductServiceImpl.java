@@ -7,6 +7,7 @@ import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.ProductImage;
+import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.ProductMapper;
 import com.hogiabao7725.barofy.repository.ProductImageRepository;
@@ -57,12 +58,24 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public List<AdminProductSummaryResponse> getAllProductsForAdmin() {
-        return productRepository.findAllWithCategoryForAdmin().stream()
+        return productRepository.findAllByOrderByUpdatedAtDesc().stream()
                 .map(product -> productMapper.toAdminSummaryResponse(
                         product,
                         objectStorageService.getPublicUrl(product.getThumbnailKey())
                 ))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminProductDetailResponse getProductByIdForAdmin(UUID id) {
+        Product product = productRepository.findWithCategoryById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        List<ProductImage> images = productImageRepository.findAllByProductIdOrderByPositionAsc(id);
+        List<ProductImageResponse> imageResponses = toImageResponses(images);
+
+        return productMapper.toAdminDetailResponse(product, imageResponses);
     }
 
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {
