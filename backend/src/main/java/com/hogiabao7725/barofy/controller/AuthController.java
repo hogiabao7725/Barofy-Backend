@@ -8,6 +8,7 @@ import com.hogiabao7725.barofy.dto.auth.response.RegisterResponse;
 import com.hogiabao7725.barofy.dto.auth.response.TokenResponse;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.service.AuthService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
@@ -44,8 +45,9 @@ public class AuthController {
     @PostMapping("/logout")
     public ApiResponse<Void> logout(
             @Valid @RequestBody RefreshTokenRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authHeader
+            HttpServletRequest httpRequest
     ) {
+        String authHeader = httpRequest.getHeader(HttpHeaders.AUTHORIZATION);
         String accessToken = extractBearerToken(authHeader);
         authService.logout(request, accessToken);
         return ApiResponse.success("Logout successful");
