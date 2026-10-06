@@ -20,4 +20,6 @@ public interface CategoryService {
     AdminCategoryDetailResponse createCategory(AdminCategoryRequest request);
 
     AdminCategoryDetailResponse updateCategory(UUID id, AdminCategoryRequest request);
+
+    AdminCategoryDetailResponse updateCategoryStatus(UUID id, boolean isActive);
 }

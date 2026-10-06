@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.category.request.AdminCategoryRequest;
+import com.hogiabao7725.barofy.dto.category.request.UpdateCategoryStatusRequest;
 import com.hogiabao7725.barofy.dto.category.response.AdminCategoryDetailResponse;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.exception.ErrorCode;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -58,5 +60,15 @@ public class AdminCategoryController {
         UUID categoryId = IdParser.parseUuid(id, ErrorCode.CATEGORY_NOT_FOUND);
         AdminCategoryDetailResponse response = categoryService.updateCategory(categoryId, request);
         return ApiResponse.success("Category updated successfully", response);
+    }
+
+    @PatchMapping("/{id}/status")
+    public ApiResponse<AdminCategoryDetailResponse> updateCategoryStatus(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateCategoryStatusRequest request
+    ) {
+        UUID categoryId = IdParser.parseUuid(id, ErrorCode.CATEGORY_NOT_FOUND);
+        AdminCategoryDetailResponse response = categoryService.updateCategoryStatus(categoryId, request.isActive());
+        return ApiResponse.success("Category status updated successfully", response);
     }
 }

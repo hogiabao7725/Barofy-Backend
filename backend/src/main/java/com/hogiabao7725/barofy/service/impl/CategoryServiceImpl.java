@@ -97,4 +97,16 @@ public class CategoryServiceImpl implements CategoryService {
         String imageUrl = objectStorageService.getPublicUrl(updatedCategory.getImageKey());
         return categoryMapper.toAdminDetailResponse(updatedCategory, imageUrl);
     }
+
+    @Override
+    @Transactional
+    public AdminCategoryDetailResponse updateCategoryStatus(UUID id, boolean isActive) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        category.setActive(isActive);
+
+        String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
+        return categoryMapper.toAdminDetailResponse(category, imageUrl);
+    }
 }
