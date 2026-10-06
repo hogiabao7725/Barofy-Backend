@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.mapper;
 
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
+import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
 import com.hogiabao7725.barofy.entity.Product;
 import org.mapstruct.BeanMapping;
@@ -22,5 +23,12 @@ public interface ProductMapper {
     AdminProductDetailResponse toAdminDetailResponse(
             Product product,
             List<ProductImageResponse> images
+    );
+
+    @Mapping(target = "imageUrl", source = "imageUrl")
+    @Mapping(target = "category", source = "product.category")
+    AdminProductSummaryResponse toAdminSummaryResponse(
+            Product product,
+            String imageUrl
     );
 }

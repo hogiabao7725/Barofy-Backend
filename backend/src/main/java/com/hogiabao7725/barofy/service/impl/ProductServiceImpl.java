@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
+import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
@@ -51,6 +52,17 @@ public class ProductServiceImpl implements ProductService {
         List<ProductImageResponse> imageResponses = toImageResponses(savedImages);
 
         return productMapper.toAdminDetailResponse(savedProduct, imageResponses);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdminProductSummaryResponse> getAllProductsForAdmin() {
+        return productRepository.findAllWithCategoryForAdmin().stream()
+                .map(product -> productMapper.toAdminSummaryResponse(
+                        product,
+                        objectStorageService.getPublicUrl(product.getThumbnailKey())
+                ))
+                .toList();
     }
 
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {
