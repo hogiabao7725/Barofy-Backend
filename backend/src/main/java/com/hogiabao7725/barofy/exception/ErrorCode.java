@@ -26,6 +26,7 @@ public enum ErrorCode {
     // === File Storage ===
     FILE_EMPTY("Uploaded file must not be empty", HttpStatus.BAD_REQUEST),
     FILE_INVALID_PATH("Invalid file path", HttpStatus.BAD_REQUEST),
+    FILE_INVALID_TYPE("Invalid file type", HttpStatus.BAD_REQUEST),
     FILE_MAX_SIZE_EXCEEDED("File size limit exceeded", HttpStatus.BAD_REQUEST),
     FILE_UPLOAD_FAILED("Failed to upload file", HttpStatus.INTERNAL_SERVER_ERROR),
     FILE_DELETE_FAILED("Failed to delete file", HttpStatus.INTERNAL_SERVER_ERROR),
@@ -33,7 +34,12 @@ public enum ErrorCode {
     // === Product ===
     PRODUCT_NOT_FOUND("Product not found", HttpStatus.NOT_FOUND),
     PRODUCT_IMAGE_REQUIRED("At least one image is required", HttpStatus.BAD_REQUEST),
-    PRODUCT_IMAGE_MAX_EXCEEDED("Maximum 3 images allowed", HttpStatus.BAD_REQUEST);
+    PRODUCT_IMAGE_MAX_EXCEEDED("Maximum 3 images allowed", HttpStatus.BAD_REQUEST),
+
+    // === Category ===
+    CATEGORY_NOT_FOUND("Category not found", HttpStatus.NOT_FOUND),
+    CATEGORY_NAME_ALREADY_EXISTS("Category name already exists", HttpStatus.CONFLICT),
+    CATEGORY_HAS_PRODUCTS("Cannot delete category because it contains active products", HttpStatus.CONFLICT);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;
