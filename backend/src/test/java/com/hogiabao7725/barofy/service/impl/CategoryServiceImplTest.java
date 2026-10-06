@@ -398,4 +398,169 @@ class CategoryServiceImplTest {
             verifyNoInteractions(categoryMapper);
         }
     }
+
+    @Nested
+    @DisplayName("updateCategory()")
+    class UpdateCategoryTests {
+
+        @Test
+        @DisplayName("Should successfully update category when keeping same name (case-insensitive)")
+        void shouldUpdateSuccessfullyWhenKeepingSameName() {
+            UUID categoryId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Category existingCategory = Category.builder()
+                    .id(categoryId)
+                    .name("Fashion")
+                    .imageKey("categories/old-fashion.png")
+                    .description("Old description")
+                    .isActive(false)
+                    .build();
+
+            AdminCategoryRequest request = new AdminCategoryRequest(
+                    "FASHION",
+                    "categories/new-fashion.png",
+                    "Updated description",
+                    true
+            );
+
+            AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
+                    categoryId, "FASHION", "https://cdn.example.com/new-fashion.png",
+                    "Updated description", true, now, now
+            );
+
+            when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(existingCategory));
+            doAnswer(invocation -> {
+                existingCategory.setName(request.name());
+                existingCategory.setImageKey(request.imageKey());
+                existingCategory.setDescription(request.description());
+                existingCategory.setActive(request.isActive());
+                return null;
+            }).when(categoryMapper).updateEntityFromRequest(request, existingCategory);
+            when(categoryRepository.save(existingCategory)).thenReturn(existingCategory);
+            when(objectStorageService.getPublicUrl("categories/new-fashion.png")).thenReturn("https://cdn.example.com/new-fashion.png");
+            when(categoryMapper.toAdminDetailResponse(existingCategory, "https://cdn.example.com/new-fashion.png")).thenReturn(expectedResponse);
+
+            AdminCategoryDetailResponse result = categoryService.updateCategory(categoryId, request);
+
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(categoryId);
+            assertThat(result.name()).isEqualTo("FASHION");
+            assertThat(result.imageUrl()).isEqualTo("https://cdn.example.com/new-fashion.png");
+            assertThat(result.isActive()).isTrue();
+
+            verify(categoryRepository, times(1)).findById(categoryId);
+            verify(categoryRepository, never()).existsByNameIgnoreCaseAndIdNot(any(), any());
+            verify(categoryMapper, times(1)).updateEntityFromRequest(request, existingCategory);
+            verify(categoryRepository, times(1)).save(existingCategory);
+            verify(objectStorageService, times(1)).getPublicUrl("categories/new-fashion.png");
+            verify(categoryMapper, times(1)).toAdminDetailResponse(existingCategory, "https://cdn.example.com/new-fashion.png");
+        }
+
+        @Test
+        @DisplayName("Should successfully update category when changing to a new unique name")
+        void shouldUpdateSuccessfullyWhenNewUniqueName() {
+            UUID categoryId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Category existingCategory = Category.builder()
+                    .id(categoryId)
+                    .name("Fashion")
+                    .imageKey("categories/fashion.png")
+                    .description("Clothing")
+                    .isActive(true)
+                    .build();
+
+            AdminCategoryRequest request = new AdminCategoryRequest(
+                    "Trendy Fashion",
+                    "categories/fashion.png",
+                    "Updated fashion collection",
+                    true
+            );
+
+            AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
+                    categoryId, "Trendy Fashion", "https://cdn.example.com/fashion.png",
+                    "Updated fashion collection", true, now, now
+            );
+
+            when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(existingCategory));
+            when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Trendy Fashion", categoryId)).thenReturn(false);
+            doAnswer(invocation -> {
+                existingCategory.setName(request.name());
+                existingCategory.setImageKey(request.imageKey());
+                existingCategory.setDescription(request.description());
+                existingCategory.setActive(request.isActive());
+                return null;
+            }).when(categoryMapper).updateEntityFromRequest(request, existingCategory);
+            when(categoryRepository.save(existingCategory)).thenReturn(existingCategory);
+            when(objectStorageService.getPublicUrl("categories/fashion.png")).thenReturn("https://cdn.example.com/fashion.png");
+            when(categoryMapper.toAdminDetailResponse(existingCategory, "https://cdn.example.com/fashion.png")).thenReturn(expectedResponse);
+
+            AdminCategoryDetailResponse result = categoryService.updateCategory(categoryId, request);
+
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(categoryId);
+            assertThat(result.name()).isEqualTo("Trendy Fashion");
+
+            verify(categoryRepository, times(1)).findById(categoryId);
+            verify(categoryRepository, times(1)).existsByNameIgnoreCaseAndIdNot("Trendy Fashion", categoryId);
+            verify(categoryMapper, times(1)).updateEntityFromRequest(request, existingCategory);
+            verify(categoryRepository, times(1)).save(existingCategory);
+        }
+
+        @Test
+        @DisplayName("Should throw CATEGORY_NAME_ALREADY_EXISTS when changing to a name already used by another category")
+        void shouldThrowExceptionWhenNameExistsInAnotherCategory() {
+            UUID categoryId = UUID.randomUUID();
+
+            Category existingCategory = Category.builder()
+                    .id(categoryId)
+                    .name("Fashion")
+                    .imageKey("categories/fashion.png")
+                    .description("Clothing")
+                    .isActive(true)
+                    .build();
+
+            AdminCategoryRequest request = new AdminCategoryRequest(
+                    "Electronics",
+                    null,
+                    null,
+                    true
+            );
+
+            when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(existingCategory));
+            when(categoryRepository.existsByNameIgnoreCaseAndIdNot("Electronics", categoryId)).thenReturn(true);
+
+            assertThatThrownBy(() -> categoryService.updateCategory(categoryId, request))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NAME_ALREADY_EXISTS);
+
+            verify(categoryRepository, times(1)).findById(categoryId);
+            verify(categoryRepository, times(1)).existsByNameIgnoreCaseAndIdNot("Electronics", categoryId);
+            verify(categoryMapper, never()).updateEntityFromRequest(any(), any());
+            verify(categoryRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw CATEGORY_NOT_FOUND when category id does not exist")
+        void shouldThrowExceptionWhenCategoryNotFound() {
+            UUID categoryId = UUID.randomUUID();
+            AdminCategoryRequest request = new AdminCategoryRequest(
+                    "Any Name",
+                    null,
+                    null,
+                    true
+            );
+
+            when(categoryRepository.findById(categoryId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> categoryService.updateCategory(categoryId, request))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
+
+            verify(categoryRepository, times(1)).findById(categoryId);
+            verify(categoryRepository, never()).existsByNameIgnoreCaseAndIdNot(any(), any());
+            verify(categoryRepository, never()).save(any());
+        }
+    }
 }

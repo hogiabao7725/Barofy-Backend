@@ -13,6 +13,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -47,5 +48,15 @@ public class AdminCategoryController {
     public ApiResponse<AdminCategoryDetailResponse> createCategory(@Valid @RequestBody AdminCategoryRequest request) {
         AdminCategoryDetailResponse response = categoryService.createCategory(request);
         return ApiResponse.success("Category created successfully", response);
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<AdminCategoryDetailResponse> updateCategory(
+            @PathVariable String id,
+            @Valid @RequestBody AdminCategoryRequest request
+    ) {
+        UUID categoryId = IdParser.parseUuid(id, ErrorCode.CATEGORY_NOT_FOUND);
+        AdminCategoryDetailResponse response = categoryService.updateCategory(categoryId, request);
+        return ApiResponse.success("Category updated successfully", response);
     }
 }

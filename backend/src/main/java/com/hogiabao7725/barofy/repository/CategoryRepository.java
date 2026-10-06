@@ -16,4 +16,6 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
     List<Category> findAllByOrderByUpdatedAtDesc();
 
     boolean existsByNameIgnoreCase(String name);
+
+    boolean existsByNameIgnoreCaseAndIdNot(String name, UUID id);
 }

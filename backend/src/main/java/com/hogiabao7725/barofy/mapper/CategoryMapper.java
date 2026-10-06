@@ -6,6 +6,7 @@ import com.hogiabao7725.barofy.dto.category.response.CategorySummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
 
 @Mapper(componentModel = "spring")
 public interface CategoryMapper {
@@ -19,4 +20,8 @@ public interface CategoryMapper {
 
     @Mapping(target = "id", ignore = true)
     Category toEntity(AdminCategoryRequest request);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "active", source = "isActive")
+    void updateEntityFromRequest(AdminCategoryRequest request, @MappingTarget Category category);
 }

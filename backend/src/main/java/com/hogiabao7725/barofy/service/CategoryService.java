@@ -18,4 +18,6 @@ public interface CategoryService {
     AdminCategoryDetailResponse getCategoryByIdForAdmin(UUID id);
 
     AdminCategoryDetailResponse createCategory(AdminCategoryRequest request);
+
+    AdminCategoryDetailResponse updateCategory(UUID id, AdminCategoryRequest request);
 }

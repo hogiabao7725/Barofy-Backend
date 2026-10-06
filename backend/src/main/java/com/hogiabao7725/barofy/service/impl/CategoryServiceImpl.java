@@ -80,4 +80,21 @@ public class CategoryServiceImpl implements CategoryService {
         String imageUrl = objectStorageService.getPublicUrl(savedCategory.getImageKey());
         return categoryMapper.toAdminDetailResponse(savedCategory, imageUrl);
     }
+
+    @Override
+    @Transactional
+    public AdminCategoryDetailResponse updateCategory(UUID id, AdminCategoryRequest request) {
+        Category category = categoryRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+        boolean isNameChanged = !category.getName().equalsIgnoreCase(request.name());
+        if (isNameChanged && categoryRepository.existsByNameIgnoreCaseAndIdNot(request.name(), id)) {
+            throw new AppException(ErrorCode.CATEGORY_NAME_ALREADY_EXISTS);
+        }
+
+        categoryMapper.updateEntityFromRequest(request, category);
+        Category updatedCategory = categoryRepository.save(category);
+        String imageUrl = objectStorageService.getPublicUrl(updatedCategory.getImageKey());
+        return categoryMapper.toAdminDetailResponse(updatedCategory, imageUrl);
+    }
 }
