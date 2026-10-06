@@ -16,6 +16,7 @@ import java.util.List;
 public interface ProductMapper {
 
     @BeanMapping(unmappedTargetPolicy = ReportingPolicy.IGNORE)
+    @Mapping(target = "active", source = "isActive")
     Product toEntity(AdminProductRequest request);
 
     @Mapping(target = "images", source = "images")
@@ -27,6 +28,7 @@ public interface ProductMapper {
 
     @Mapping(target = "imageUrl", source = "imageUrl")
     @Mapping(target = "category", source = "product.category")
+    @Mapping(target = "isActive", source = "product.active")
     AdminProductSummaryResponse toAdminSummaryResponse(
             Product product,
             String imageUrl

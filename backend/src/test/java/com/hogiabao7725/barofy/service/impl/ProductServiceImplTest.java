@@ -91,7 +91,7 @@ class ProductServiceImplTest {
                     .stock(50)
                     .category(category)
                     .thumbnailKey("products/headphone-1.png")
-                    .isActive(true)
+                    .active(true)
                     .averageRating(BigDecimal.ZERO)
                     .totalReviews(0)
                     .build();
@@ -137,7 +137,7 @@ class ProductServiceImplTest {
                     .description("High quality sound")
                     .price(new BigDecimal("2500000"))
                     .stock(50)
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             when(categoryService.getEntityById(categoryId)).thenReturn(category);

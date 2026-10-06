@@ -29,7 +29,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public List<CategorySummaryResponse> getActiveCategories() {
-        return categoryRepository.findAllByIsActiveTrueOrderByNameAsc()
+        return categoryRepository.findAllByActiveTrueOrderByNameAsc()
                 .stream()
                 .map(category -> categoryMapper.toSummaryResponse(
                         category,
@@ -41,7 +41,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public CategorySummaryResponse getActiveCategoryById(UUID id) {
-        Category category = categoryRepository.findByIdAndIsActiveTrue(id)
+        Category category = categoryRepository.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
         String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());

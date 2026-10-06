@@ -53,7 +53,7 @@ public class Product extends BaseEntity {
 
     @Column(name = "is_active", nullable = false)
     @Builder.Default
-    private boolean isActive = true;
+    private boolean active = true;
 
     @Column(name = "average_rating", nullable = false, precision = 3, scale = 2)
     @Builder.Default

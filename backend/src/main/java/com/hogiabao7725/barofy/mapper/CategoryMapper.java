@@ -22,6 +22,7 @@ public interface CategoryMapper {
     AdminCategoryDetailResponse toAdminDetailResponse(Category category, String imageUrl);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "active", source = "isActive")
     Category toEntity(AdminCategoryRequest request);
 
     @Mapping(target = "id", ignore = true)
