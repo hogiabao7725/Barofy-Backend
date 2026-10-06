@@ -5,6 +5,7 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
@@ -71,6 +72,15 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex) {
         log.warn("Upload size exceeded limit: {}", ex.getMessage());
         return buildResponse(ErrorCode.FILE_MAX_SIZE_EXCEEDED);
+    }
+
+    // ==================================
+    // Malformed JSON Payload Exception
+    // ==================================
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiResponse<Void>> handleHttpMessageNotReadable(HttpMessageNotReadableException ex) {
+        log.warn("Malformed JSON payload or invalid format: {}", ex.getMessage());
+        return buildResponse(ErrorCode.INVALID_INPUT);
     }
 
     // ==================================

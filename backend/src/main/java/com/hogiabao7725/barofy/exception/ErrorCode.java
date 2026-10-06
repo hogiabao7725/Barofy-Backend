@@ -34,7 +34,7 @@ public enum ErrorCode {
     // === Product ===
     PRODUCT_NOT_FOUND("Product not found", HttpStatus.NOT_FOUND),
     PRODUCT_IMAGE_REQUIRED("At least one image is required", HttpStatus.BAD_REQUEST),
-    PRODUCT_IMAGE_MAX_EXCEEDED("Maximum 3 images allowed", HttpStatus.BAD_REQUEST),
+    PRODUCT_IMAGE_MAX_EXCEEDED("Maximum 5 images allowed", HttpStatus.BAD_REQUEST),
 
     // === Category ===
     CATEGORY_NOT_FOUND("Category not found", HttpStatus.NOT_FOUND),
