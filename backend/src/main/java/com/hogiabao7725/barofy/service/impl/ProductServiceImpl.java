@@ -4,6 +4,7 @@ import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
+import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.ProductImage;
@@ -60,6 +61,17 @@ public class ProductServiceImpl implements ProductService {
     public List<AdminProductSummaryResponse> getAllProductsForAdmin() {
         return productRepository.findAllByOrderByUpdatedAtDesc().stream()
                 .map(product -> productMapper.toAdminSummaryResponse(
+                        product,
+                        objectStorageService.getPublicUrl(product.getThumbnailKey())
+                ))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProductSummaryResponse> getActiveProducts() {
+        return productRepository.findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc().stream()
+                .map(product -> productMapper.toSummaryResponse(
                         product,
                         objectStorageService.getPublicUrl(product.getThumbnailKey())
                 ))

@@ -5,6 +5,7 @@ import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
+import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.ProductImage;
@@ -26,6 +27,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -283,6 +285,92 @@ class ProductServiceImplTest {
 
             assertThat(results).isEmpty();
             verify(productRepository, times(1)).findAllByOrderByUpdatedAtDesc();
+            verifyNoInteractions(productImageRepository);
+            verifyNoInteractions(objectStorageService);
+            verifyNoInteractions(productMapper);
+        }
+    }
+
+    @Nested
+    @DisplayName("getActiveProducts()")
+    class GetActiveProductsTests {
+
+        @Test
+        @DisplayName("Should return list of active products with active category ordered by createdAt desc")
+        void shouldReturnListOfActiveProducts() {
+            UUID prodId1 = UUID.randomUUID();
+            UUID prodId2 = UUID.randomUUID();
+
+            Category category = Category.builder()
+                    .id(UUID.randomUUID())
+                    .name("Electronics")
+                    .active(true)
+                    .build();
+
+            Product prod1 = Product.builder()
+                    .id(prodId1)
+                    .name("Headphone")
+                    .category(category)
+                    .price(new BigDecimal("2500000"))
+                    .stock(50)
+                    .thumbnailKey("products/h1.png")
+                    .active(true)
+                    .averageRating(new BigDecimal("4.80"))
+                    .totalReviews(20)
+                    .build();
+
+            Product prod2 = Product.builder()
+                    .id(prodId2)
+                    .name("Keyboard")
+                    .category(category)
+                    .price(new BigDecimal("1200000"))
+                    .stock(30)
+                    .thumbnailKey("products/k1.png")
+                    .active(true)
+                    .averageRating(new BigDecimal("4.50"))
+                    .totalReviews(10)
+                    .build();
+
+            CategoryBriefResponse categoryBrief = new CategoryBriefResponse(category.getId(), "Electronics");
+
+            ProductSummaryResponse res1 = new ProductSummaryResponse(
+                    prodId1, "Headphone", categoryBrief, new BigDecimal("2500000"), 50,
+                    "https://cdn.example.com/h1.png", new BigDecimal("4.80"), 20
+            );
+            ProductSummaryResponse res2 = new ProductSummaryResponse(
+                    prodId2, "Keyboard", categoryBrief, new BigDecimal("1200000"), 30,
+                    "https://cdn.example.com/k1.png", new BigDecimal("4.50"), 10
+            );
+
+            when(productRepository.findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc())
+                    .thenReturn(List.of(prod1, prod2));
+            when(objectStorageService.getPublicUrl("products/h1.png")).thenReturn("https://cdn.example.com/h1.png");
+            when(objectStorageService.getPublicUrl("products/k1.png")).thenReturn("https://cdn.example.com/k1.png");
+            when(productMapper.toSummaryResponse(prod1, "https://cdn.example.com/h1.png")).thenReturn(res1);
+            when(productMapper.toSummaryResponse(prod2, "https://cdn.example.com/k1.png")).thenReturn(res2);
+
+            List<ProductSummaryResponse> results = productService.getActiveProducts();
+
+            assertThat(results).hasSize(2);
+            assertThat(results.get(0).name()).isEqualTo("Headphone");
+            assertThat(results.get(0).imageUrl()).isEqualTo("https://cdn.example.com/h1.png");
+            assertThat(results.get(1).name()).isEqualTo("Keyboard");
+            assertThat(results.get(1).imageUrl()).isEqualTo("https://cdn.example.com/k1.png");
+
+            verify(productRepository, times(1)).findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc();
+            verifyNoInteractions(productImageRepository);
+        }
+
+        @Test
+        @DisplayName("Should return empty list when no active products exist")
+        void shouldReturnEmptyListWhenNoActiveProductsExist() {
+            when(productRepository.findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc())
+                    .thenReturn(Collections.emptyList());
+
+            List<ProductSummaryResponse> results = productService.getActiveProducts();
+
+            assertThat(results).isEmpty();
+            verify(productRepository, times(1)).findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc();
             verifyNoInteractions(productImageRepository);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(productMapper);
