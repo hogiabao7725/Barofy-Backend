@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -28,7 +29,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public List<CategorySummaryResponse> getActiveCategories() {
-        return categoryRepository.findAllByIsActiveTrueOrderByNameAsc()
+        return categoryRepository.findAllByActiveTrueOrderByNameAsc()
                 .stream()
                 .map(category -> categoryMapper.toSummaryResponse(
                         category,
@@ -40,7 +41,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public CategorySummaryResponse getActiveCategoryById(UUID id) {
-        Category category = categoryRepository.findByIdAndIsActiveTrue(id)
+        Category category = categoryRepository.findByIdAndActiveTrue(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
 
         String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
@@ -108,5 +109,18 @@ public class CategoryServiceImpl implements CategoryService {
 
         String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
         return categoryMapper.toAdminDetailResponse(category, imageUrl);
+    }
+
+    // Internal Methods
+
+    @Override
+    public Optional<Category> findEntityById(UUID id) {
+        return categoryRepository.findById(id);
+    }
+
+    @Override
+    public Category getEntityById(UUID id) {
+        return findEntityById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));
     }
 }

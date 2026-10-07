@@ -58,7 +58,7 @@ class CategoryServiceImplTest {
                     .name("Books")
                     .imageKey("categories/books.png")
                     .description("Reading books")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             Category cat2 = Category.builder()
@@ -66,12 +66,12 @@ class CategoryServiceImplTest {
                     .name("Electronics")
                     .imageKey("categories/electronics.png")
                     .description("Gadgets and computers")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             List<Category> categories = List.of(cat1, cat2);
 
-            when(categoryRepository.findAllByIsActiveTrueOrderByNameAsc()).thenReturn(categories);
+            when(categoryRepository.findAllByActiveTrueOrderByNameAsc()).thenReturn(categories);
             when(objectStorageService.getPublicUrl("categories/books.png")).thenReturn("https://cdn.example.com/books.png");
             when(objectStorageService.getPublicUrl("categories/electronics.png")).thenReturn("https://cdn.example.com/electronics.png");
 
@@ -88,7 +88,7 @@ class CategoryServiceImplTest {
             assertThat(result.get(1).name()).isEqualTo("Electronics");
             assertThat(result.get(1).imageUrl()).isEqualTo("https://cdn.example.com/electronics.png");
 
-            verify(categoryRepository, times(1)).findAllByIsActiveTrueOrderByNameAsc();
+            verify(categoryRepository, times(1)).findAllByActiveTrueOrderByNameAsc();
             verify(objectStorageService, times(1)).getPublicUrl("categories/books.png");
             verify(objectStorageService, times(1)).getPublicUrl("categories/electronics.png");
             verify(categoryMapper, times(1)).toSummaryResponse(cat1, "https://cdn.example.com/books.png");
@@ -98,12 +98,12 @@ class CategoryServiceImplTest {
         @Test
         @DisplayName("Should return empty list when no active categories exist")
         void shouldReturnEmptyListWhenNoCategoriesExist() {
-            when(categoryRepository.findAllByIsActiveTrueOrderByNameAsc()).thenReturn(Collections.emptyList());
+            when(categoryRepository.findAllByActiveTrueOrderByNameAsc()).thenReturn(Collections.emptyList());
 
             List<CategorySummaryResponse> result = categoryService.getActiveCategories();
 
             assertThat(result).isEmpty();
-            verify(categoryRepository, times(1)).findAllByIsActiveTrueOrderByNameAsc();
+            verify(categoryRepository, times(1)).findAllByActiveTrueOrderByNameAsc();
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(categoryMapper);
         }
@@ -122,14 +122,14 @@ class CategoryServiceImplTest {
                     .name("Fashion")
                     .imageKey("categories/fashion.png")
                     .description("Clothing and shoes")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             CategorySummaryResponse expectedResponse = new CategorySummaryResponse(
                     categoryId, "Fashion", "https://cdn.example.com/fashion.png", "Clothing and shoes"
             );
 
-            when(categoryRepository.findByIdAndIsActiveTrue(categoryId)).thenReturn(Optional.of(category));
+            when(categoryRepository.findByIdAndActiveTrue(categoryId)).thenReturn(Optional.of(category));
             when(objectStorageService.getPublicUrl("categories/fashion.png")).thenReturn("https://cdn.example.com/fashion.png");
             when(categoryMapper.toSummaryResponse(category, "https://cdn.example.com/fashion.png")).thenReturn(expectedResponse);
 
@@ -140,7 +140,7 @@ class CategoryServiceImplTest {
             assertThat(result.name()).isEqualTo("Fashion");
             assertThat(result.imageUrl()).isEqualTo("https://cdn.example.com/fashion.png");
 
-            verify(categoryRepository, times(1)).findByIdAndIsActiveTrue(categoryId);
+            verify(categoryRepository, times(1)).findByIdAndActiveTrue(categoryId);
             verify(objectStorageService, times(1)).getPublicUrl("categories/fashion.png");
             verify(categoryMapper, times(1)).toSummaryResponse(category, "https://cdn.example.com/fashion.png");
         }
@@ -149,13 +149,13 @@ class CategoryServiceImplTest {
         @DisplayName("Should throw CATEGORY_NOT_FOUND when category does not exist or is inactive")
         void shouldThrowExceptionWhenNotFoundOrInactive() {
             UUID categoryId = UUID.randomUUID();
-            when(categoryRepository.findByIdAndIsActiveTrue(categoryId)).thenReturn(Optional.empty());
+            when(categoryRepository.findByIdAndActiveTrue(categoryId)).thenReturn(Optional.empty());
 
             assertThatThrownBy(() -> categoryService.getActiveCategoryById(categoryId))
                     .isInstanceOf(AppException.class)
                     .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
 
-            verify(categoryRepository, times(1)).findByIdAndIsActiveTrue(categoryId);
+            verify(categoryRepository, times(1)).findByIdAndActiveTrue(categoryId);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(categoryMapper);
         }
@@ -177,7 +177,7 @@ class CategoryServiceImplTest {
                     .name("Fashion")
                     .imageKey("categories/fashion.png")
                     .description("Clothing and shoes")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             Category cat2 = Category.builder()
@@ -185,7 +185,7 @@ class CategoryServiceImplTest {
                     .name("Old Category")
                     .imageKey(null)
                     .description("Archived")
-                    .isActive(false)
+                    .active(false)
                     .build();
 
             AdminCategoryDetailResponse response1 = new AdminCategoryDetailResponse(
@@ -245,7 +245,7 @@ class CategoryServiceImplTest {
                     .name("Fashion")
                     .imageKey("categories/fashion.png")
                     .description("Clothing and shoes")
-                    .isActive(false)
+                    .active(false)
                     .build();
 
             AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
@@ -305,7 +305,7 @@ class CategoryServiceImplTest {
                     .name("Books & Stationery")
                     .imageKey("categories/books.png")
                     .description("Books, notebooks and pens")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
@@ -351,7 +351,7 @@ class CategoryServiceImplTest {
                     .name("Toys")
                     .imageKey(null)
                     .description(null)
-                    .isActive(false)
+                    .active(false)
                     .build();
 
             AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
@@ -414,7 +414,7 @@ class CategoryServiceImplTest {
                     .name("Fashion")
                     .imageKey("categories/old-fashion.png")
                     .description("Old description")
-                    .isActive(false)
+                    .active(false)
                     .build();
 
             AdminCategoryRequest request = new AdminCategoryRequest(
@@ -468,7 +468,7 @@ class CategoryServiceImplTest {
                     .name("Fashion")
                     .imageKey("categories/fashion.png")
                     .description("Clothing")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             AdminCategoryRequest request = new AdminCategoryRequest(
@@ -518,7 +518,7 @@ class CategoryServiceImplTest {
                     .name("Fashion")
                     .imageKey("categories/fashion.png")
                     .description("Clothing")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             AdminCategoryRequest request = new AdminCategoryRequest(
@@ -579,7 +579,7 @@ class CategoryServiceImplTest {
                     .name("Fashion")
                     .imageKey("categories/fashion.png")
                     .description("Clothing")
-                    .isActive(true)
+                    .active(true)
                     .build();
 
             AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
@@ -615,7 +615,7 @@ class CategoryServiceImplTest {
                     .name("Electronics")
                     .imageKey("categories/electronics.png")
                     .description("Gadgets")
-                    .isActive(false)
+                    .active(false)
                     .build();
 
             AdminCategoryDetailResponse expectedResponse = new AdminCategoryDetailResponse(
