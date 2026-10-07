@@ -388,4 +388,139 @@ class ProductServiceImplTest {
             verifyNoInteractions(productMapper);
         }
     }
+
+    @Nested
+    @DisplayName("updateProduct()")
+    class UpdateProductTests {
+
+        @Test
+        @DisplayName("Should update product details, replace all images, and return updated response")
+        void shouldUpdateProductSuccessfully() {
+            UUID productId = UUID.randomUUID();
+            UUID newCategoryId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Category oldCategory = Category.builder().id(UUID.randomUUID()).name("Old Cat").build();
+            Category newCategory = Category.builder().id(newCategoryId).name("New Cat").build();
+
+            Product existingProduct = Product.builder()
+                    .id(productId)
+                    .name("Old Name")
+                    .description("Old Desc")
+                    .price(new BigDecimal("1000"))
+                    .stock(5)
+                    .category(oldCategory)
+                    .thumbnailKey("products/old-thumb.png")
+                    .active(false)
+                    .build();
+
+            AdminProductRequest request = new AdminProductRequest(
+                    "Updated Name",
+                    "Updated Desc",
+                    new BigDecimal("3000000"),
+                    100,
+                    newCategoryId.toString(),
+                    List.of("products/new-img-1.png", "products/new-img-2.png"),
+                    true
+            );
+
+            List<ProductImage> savedNewImages = List.of(
+                    ProductImage.builder().id(UUID.randomUUID()).product(existingProduct).imageKey("products/new-img-1.png").position(0).build(),
+                    ProductImage.builder().id(UUID.randomUUID()).product(existingProduct).imageKey("products/new-img-2.png").position(1).build()
+            );
+
+            List<ProductImageResponse> imageResponses = List.of(
+                    new ProductImageResponse("products/new-img-1.png", "https://cdn.example.com/new-img-1.png"),
+                    new ProductImageResponse("products/new-img-2.png", "https://cdn.example.com/new-img-2.png")
+            );
+
+            AdminProductDetailResponse expectedResponse = new AdminProductDetailResponse(
+                    productId,
+                    "Updated Name",
+                    "Updated Desc",
+                    new CategoryBriefResponse(newCategoryId, "New Cat"),
+                    new BigDecimal("3000000"),
+                    100,
+                    imageResponses,
+                    true,
+                    BigDecimal.ZERO,
+                    0,
+                    now,
+                    now
+            );
+
+            when(productRepository.findById(productId)).thenReturn(Optional.of(existingProduct));
+            when(categoryService.getEntityById(newCategoryId)).thenReturn(newCategory);
+            when(productImageRepository.saveAll(anyList())).thenReturn(savedNewImages);
+            when(objectStorageService.getPublicUrl("products/new-img-1.png")).thenReturn("https://cdn.example.com/new-img-1.png");
+            when(objectStorageService.getPublicUrl("products/new-img-2.png")).thenReturn("https://cdn.example.com/new-img-2.png");
+            when(productMapper.toAdminDetailResponse(existingProduct, imageResponses)).thenReturn(expectedResponse);
+
+            AdminProductDetailResponse actualResponse = productService.updateProduct(productId, request);
+
+            assertThat(actualResponse).isNotNull();
+            assertThat(actualResponse.id()).isEqualTo(productId);
+            assertThat(actualResponse.name()).isEqualTo("Updated Name");
+            assertThat(actualResponse.images()).hasSize(2);
+
+            verify(productRepository).findById(productId);
+            verify(categoryService).getEntityById(newCategoryId);
+            verify(productMapper).updateEntityFromRequest(request, existingProduct);
+            assertThat(existingProduct.getCategory()).isEqualTo(newCategory);
+            assertThat(existingProduct.getThumbnailKey()).isEqualTo("products/new-img-1.png");
+
+            verify(productImageRepository).deleteAllByProductId(productId);
+            verify(productImageRepository).saveAll(anyList());
+            verify(productMapper).toAdminDetailResponse(existingProduct, imageResponses);
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when updating non-existent product")
+        void shouldThrowWhenProductNotFound() {
+            UUID productId = UUID.randomUUID();
+            AdminProductRequest request = new AdminProductRequest(
+                    "Name", "Desc", BigDecimal.TEN, 5,
+                    UUID.randomUUID().toString(),
+                    List.of("products/img.png"), true
+            );
+
+            when(productRepository.findById(productId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> productService.updateProduct(productId, request))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+            verify(productRepository).findById(productId);
+            verifyNoInteractions(categoryService);
+            verify(productImageRepository, never()).deleteAllByProductId(any());
+            verify(productImageRepository, never()).saveAll(any());
+        }
+
+        @Test
+        @DisplayName("Should throw CATEGORY_NOT_FOUND when new category does not exist in database")
+        void shouldThrowWhenCategoryNotFoundInDatabase() {
+            UUID productId = UUID.randomUUID();
+            UUID categoryId = UUID.randomUUID();
+            Product existingProduct = Product.builder().id(productId).build();
+
+            AdminProductRequest request = new AdminProductRequest(
+                    "Name", "Desc", BigDecimal.TEN, 5,
+                    categoryId.toString(),
+                    List.of("products/img.png"), true
+            );
+
+            when(productRepository.findById(productId)).thenReturn(Optional.of(existingProduct));
+            when(categoryService.getEntityById(categoryId))
+                    .thenThrow(new AppException(ErrorCode.CATEGORY_NOT_FOUND));
+
+            assertThatThrownBy(() -> productService.updateProduct(productId, request))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
+
+            verify(productRepository).findById(productId);
+            verify(categoryService).getEntityById(categoryId);
+            verify(productImageRepository, never()).deleteAllByProductId(any());
+            verify(productImageRepository, never()).saveAll(any());
+        }
+    }
 }

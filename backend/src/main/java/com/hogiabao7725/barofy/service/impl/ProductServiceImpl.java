@@ -78,6 +78,31 @@ public class ProductServiceImpl implements ProductService {
         return productMapper.toAdminDetailResponse(product, imageResponses);
     }
 
+    @Override
+    @Transactional
+    public AdminProductDetailResponse updateProduct(UUID id, AdminProductRequest request) {
+        Product product = productRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        UUID categoryId = IdParser.parseUuid(request.categoryId(), ErrorCode.CATEGORY_NOT_FOUND);
+        Category category = categoryService.getEntityById(categoryId);
+
+        String thumbnailKey = request.imageKeys().getFirst();
+
+        productMapper.updateEntityFromRequest(request, product);
+        product.setCategory(category);
+        product.setThumbnailKey(thumbnailKey);
+
+        productImageRepository.deleteAllByProductId(id);
+
+        List<ProductImage> productImages = buildProductImages(product, request.imageKeys());
+        List<ProductImage> savedImages = productImageRepository.saveAll(productImages);
+
+        List<ProductImageResponse> imageResponses = toImageResponses(savedImages);
+
+        return productMapper.toAdminDetailResponse(product, imageResponses);
+    }
+
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {
         List<ProductImage> images = new ArrayList<>(imageKeys.size());
         for (int i = 0; i < imageKeys.size(); i++) {

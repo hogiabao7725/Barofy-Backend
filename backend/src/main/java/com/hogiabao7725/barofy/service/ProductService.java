@@ -14,4 +14,6 @@ public interface ProductService {
     List<AdminProductSummaryResponse> getAllProductsForAdmin();
 
     AdminProductDetailResponse getProductByIdForAdmin(UUID id);
+
+    AdminProductDetailResponse updateProduct(UUID id, AdminProductRequest request);
 }

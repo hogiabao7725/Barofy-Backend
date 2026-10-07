@@ -14,6 +14,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -48,5 +49,15 @@ public class AdminProductController {
         UUID productId = IdParser.parseUuid(id, ErrorCode.PRODUCT_NOT_FOUND);
         AdminProductDetailResponse response = productService.getProductByIdForAdmin(productId);
         return ApiResponse.success("Product detail fetched successfully", response);
+    }
+
+    @PutMapping("/{id}")
+    public ApiResponse<AdminProductDetailResponse> updateProduct(
+            @PathVariable String id,
+            @Valid @RequestBody AdminProductRequest request
+    ) {
+        UUID productId = IdParser.parseUuid(id, ErrorCode.PRODUCT_NOT_FOUND);
+        AdminProductDetailResponse response = productService.updateProduct(productId, request);
+        return ApiResponse.success("Product updated successfully", response);
     }
 }
