@@ -14,5 +14,11 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     List<Product> findAllByOrderByUpdatedAtDesc();
 
     @EntityGraph(attributePaths = {"category"})
+    List<Product> findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc();
+
+    @EntityGraph(attributePaths = {"category"})
     Optional<Product> findWithCategoryById(UUID id);
+
+    @EntityGraph(attributePaths = {"category"})
+    Optional<Product> findByIdAndActiveTrueAndCategoryActiveTrue(UUID id);
 }
