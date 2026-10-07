@@ -16,4 +16,7 @@ public interface ProductService {
     AdminProductDetailResponse getProductByIdForAdmin(UUID id);
 
     AdminProductDetailResponse updateProduct(UUID id, AdminProductRequest request);
+
+    AdminProductDetailResponse updateProductStatus(UUID id, boolean isActive);
 }
+

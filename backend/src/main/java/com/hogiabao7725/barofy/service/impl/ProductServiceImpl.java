@@ -103,6 +103,20 @@ public class ProductServiceImpl implements ProductService {
         return productMapper.toAdminDetailResponse(product, imageResponses);
     }
 
+    @Override
+    @Transactional
+    public AdminProductDetailResponse updateProductStatus(UUID id, boolean isActive) {
+        Product product = productRepository.findWithCategoryById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        product.setActive(isActive);
+
+        List<ProductImage> images = productImageRepository.findAllByProductIdOrderByPositionAsc(id);
+        List<ProductImageResponse> imageResponses = toImageResponses(images);
+
+        return productMapper.toAdminDetailResponse(product, imageResponses);
+    }
+
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {
         List<ProductImage> images = new ArrayList<>(imageKeys.size());
         for (int i = 0; i < imageKeys.size(); i++) {

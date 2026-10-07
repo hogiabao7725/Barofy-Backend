@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
+import com.hogiabao7725.barofy.dto.product.request.UpdateProductStatusRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.exception.ErrorCode;
@@ -12,6 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -59,5 +61,15 @@ public class AdminProductController {
         UUID productId = IdParser.parseUuid(id, ErrorCode.PRODUCT_NOT_FOUND);
         AdminProductDetailResponse response = productService.updateProduct(productId, request);
         return ApiResponse.success("Product updated successfully", response);
+    }
+
+    @PatchMapping("/{id}/status")
+    public ApiResponse<AdminProductDetailResponse> updateProductStatus(
+            @PathVariable String id,
+            @Valid @RequestBody UpdateProductStatusRequest request
+    ) {
+        UUID productId = IdParser.parseUuid(id, ErrorCode.PRODUCT_NOT_FOUND);
+        AdminProductDetailResponse response = productService.updateProductStatus(productId, request.isActive());
+        return ApiResponse.success("Product status updated successfully", response);
     }
 }

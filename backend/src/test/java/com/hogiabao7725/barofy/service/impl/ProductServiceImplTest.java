@@ -315,8 +315,6 @@ class ProductServiceImplTest {
                     .active(true)
                     .averageRating(new BigDecimal("4.80"))
                     .totalReviews(25)
-                    .createdAt(now)
-                    .updatedAt(now)
                     .build();
 
             ProductImage img1 = ProductImage.builder()
@@ -521,6 +519,160 @@ class ProductServiceImplTest {
             verify(categoryService).getEntityById(categoryId);
             verify(productImageRepository, never()).deleteAllByProductId(any());
             verify(productImageRepository, never()).saveAll(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("updateProductStatus()")
+    class UpdateProductStatusTests {
+
+        @Test
+        @DisplayName("Should update status on managed entity when product exists")
+        void shouldUpdateStatusSuccessfullyWhenProductExists() {
+            UUID productId = UUID.randomUUID();
+            UUID categoryId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Category category = Category.builder()
+                    .id(categoryId)
+                    .name("Electronics")
+                    .build();
+
+            Product existingProduct = Product.builder()
+                    .id(productId)
+                    .name("Headphone")
+                    .description("Desc")
+                    .price(new BigDecimal("2500000"))
+                    .stock(50)
+                    .category(category)
+                    .thumbnailKey("products/img-1.png")
+                    .active(true)
+                    .build();
+
+            ProductImage image = ProductImage.builder()
+                    .id(UUID.randomUUID())
+                    .product(existingProduct)
+                    .imageKey("products/img-1.png")
+                    .position(0)
+                    .build();
+
+            List<ProductImageResponse> imageResponses = List.of(
+                    new ProductImageResponse("products/img-1.png", "https://cdn.example.com/img-1.png")
+            );
+
+            AdminProductDetailResponse expectedResponse = new AdminProductDetailResponse(
+                    productId,
+                    "Headphone",
+                    "Desc",
+                    new CategoryBriefResponse(categoryId, "Electronics"),
+                    new BigDecimal("2500000"),
+                    50,
+                    imageResponses,
+                    false,
+                    BigDecimal.ZERO,
+                    0,
+                    now,
+                    now
+            );
+
+            when(productRepository.findWithCategoryById(productId)).thenReturn(Optional.of(existingProduct));
+            when(productImageRepository.findAllByProductIdOrderByPositionAsc(productId)).thenReturn(List.of(image));
+            when(objectStorageService.getPublicUrl("products/img-1.png")).thenReturn("https://cdn.example.com/img-1.png");
+            when(productMapper.toAdminDetailResponse(existingProduct, imageResponses)).thenReturn(expectedResponse);
+
+            AdminProductDetailResponse actualResponse = productService.updateProductStatus(productId, false);
+
+            assertThat(actualResponse).isNotNull();
+            assertThat(actualResponse.id()).isEqualTo(productId);
+            assertThat(actualResponse.isActive()).isFalse();
+            assertThat(existingProduct.isActive()).isFalse();
+
+            verify(productRepository, times(1)).findWithCategoryById(productId);
+            verify(productRepository, never()).save(any());
+            verify(productImageRepository, times(1)).findAllByProductIdOrderByPositionAsc(productId);
+            verify(productMapper, times(1)).toAdminDetailResponse(existingProduct, imageResponses);
+        }
+
+        @Test
+        @DisplayName("Should be idempotent and not call save when status is unchanged")
+        void shouldBeIdempotentWhenStatusIsUnchanged() {
+            UUID productId = UUID.randomUUID();
+            UUID categoryId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Category category = Category.builder()
+                    .id(categoryId)
+                    .name("Electronics")
+                    .build();
+
+            Product existingProduct = Product.builder()
+                    .id(productId)
+                    .name("Headphone")
+                    .description("Desc")
+                    .price(new BigDecimal("2500000"))
+                    .stock(50)
+                    .category(category)
+                    .thumbnailKey("products/img-1.png")
+                    .active(false)
+                    .build();
+
+            ProductImage image = ProductImage.builder()
+                    .id(UUID.randomUUID())
+                    .product(existingProduct)
+                    .imageKey("products/img-1.png")
+                    .position(0)
+                    .build();
+
+            List<ProductImageResponse> imageResponses = List.of(
+                    new ProductImageResponse("products/img-1.png", "https://cdn.example.com/img-1.png")
+            );
+
+            AdminProductDetailResponse expectedResponse = new AdminProductDetailResponse(
+                    productId,
+                    "Headphone",
+                    "Desc",
+                    new CategoryBriefResponse(categoryId, "Electronics"),
+                    new BigDecimal("2500000"),
+                    50,
+                    imageResponses,
+                    false,
+                    BigDecimal.ZERO,
+                    0,
+                    now,
+                    now
+            );
+
+            when(productRepository.findWithCategoryById(productId)).thenReturn(Optional.of(existingProduct));
+            when(productImageRepository.findAllByProductIdOrderByPositionAsc(productId)).thenReturn(List.of(image));
+            when(objectStorageService.getPublicUrl("products/img-1.png")).thenReturn("https://cdn.example.com/img-1.png");
+            when(productMapper.toAdminDetailResponse(existingProduct, imageResponses)).thenReturn(expectedResponse);
+
+            AdminProductDetailResponse actualResponse = productService.updateProductStatus(productId, false);
+
+            assertThat(actualResponse).isNotNull();
+            assertThat(actualResponse.isActive()).isFalse();
+
+            verify(productRepository, times(1)).findWithCategoryById(productId);
+            verify(productRepository, never()).save(any());
+            verify(productImageRepository, times(1)).findAllByProductIdOrderByPositionAsc(productId);
+            verify(productMapper, times(1)).toAdminDetailResponse(existingProduct, imageResponses);
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when product does not exist")
+        void shouldThrowWhenProductNotFound() {
+            UUID productId = UUID.randomUUID();
+
+            when(productRepository.findWithCategoryById(productId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> productService.updateProductStatus(productId, true))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+            verify(productRepository, times(1)).findWithCategoryById(productId);
+            verify(productRepository, never()).save(any());
+            verifyNoInteractions(productImageRepository);
+            verifyNoInteractions(productMapper);
         }
     }
 }
