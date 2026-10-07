@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
+import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
@@ -76,6 +77,20 @@ public class ProductServiceImpl implements ProductService {
                         objectStorageService.getPublicUrl(product.getThumbnailKey())
                 ))
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public ProductDetailResponse getActiveProductById(UUID id) {
+        Product product = productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        List<ProductImage> images = productImageRepository.findAllByProductIdOrderByPositionAsc(id);
+        List<String> imageUrls = images.stream()
+                .map(img -> objectStorageService.getPublicUrl(img.getImageKey()))
+                .toList();
+
+        return productMapper.toDetailResponse(product, imageUrls);
     }
 
     @Override

@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
+import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 
 import java.util.List;
@@ -21,5 +22,7 @@ public interface ProductService {
     AdminProductDetailResponse updateProductStatus(UUID id, boolean isActive);
 
     List<ProductSummaryResponse> getActiveProducts();
+
+    ProductDetailResponse getActiveProductById(UUID id);
 }
 

@@ -4,6 +4,7 @@ import com.hogiabao7725.barofy.dto.category.response.CategoryBriefResponse;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
+import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
@@ -371,6 +372,107 @@ class ProductServiceImplTest {
 
             assertThat(results).isEmpty();
             verify(productRepository, times(1)).findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc();
+            verifyNoInteractions(productImageRepository);
+            verifyNoInteractions(objectStorageService);
+            verifyNoInteractions(productMapper);
+        }
+    }
+
+    @Nested
+    @DisplayName("getActiveProductById()")
+    class GetActiveProductByIdTests {
+
+        @Test
+        @DisplayName("Should return active product detail with image urls when product and category are active")
+        void shouldReturnProductDetailWhenProductAndCategoryAreActive() {
+            UUID productId = UUID.randomUUID();
+            UUID categoryId = UUID.randomUUID();
+
+            Category category = Category.builder()
+                    .id(categoryId)
+                    .name("Electronics")
+                    .active(true)
+                    .build();
+
+            Product product = Product.builder()
+                    .id(productId)
+                    .name("Wireless Headphone")
+                    .description("Premium sound")
+                    .price(new BigDecimal("2500000"))
+                    .stock(30)
+                    .thumbnailKey("products/h1.png")
+                    .category(category)
+                    .active(true)
+                    .averageRating(new BigDecimal("4.80"))
+                    .totalReviews(25)
+                    .build();
+
+            ProductImage img1 = ProductImage.builder()
+                    .id(UUID.randomUUID())
+                    .product(product)
+                    .imageKey("products/h1.png")
+                    .position(0)
+                    .build();
+            ProductImage img2 = ProductImage.builder()
+                    .id(UUID.randomUUID())
+                    .product(product)
+                    .imageKey("products/h2.png")
+                    .position(1)
+                    .build();
+
+            List<String> imageUrls = List.of(
+                    "https://cdn.example.com/h1.png",
+                    "https://cdn.example.com/h2.png"
+            );
+
+            ProductDetailResponse expectedResponse = new ProductDetailResponse(
+                    productId,
+                    "Wireless Headphone",
+                    "Premium sound",
+                    new CategoryBriefResponse(categoryId, "Electronics"),
+                    new BigDecimal("2500000"),
+                    30,
+                    imageUrls,
+                    new BigDecimal("4.80"),
+                    25
+            );
+
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.of(product));
+            when(productImageRepository.findAllByProductIdOrderByPositionAsc(productId))
+                    .thenReturn(List.of(img1, img2));
+            when(objectStorageService.getPublicUrl("products/h1.png")).thenReturn("https://cdn.example.com/h1.png");
+            when(objectStorageService.getPublicUrl("products/h2.png")).thenReturn("https://cdn.example.com/h2.png");
+            when(productMapper.toDetailResponse(product, imageUrls)).thenReturn(expectedResponse);
+
+            ProductDetailResponse actualResponse = productService.getActiveProductById(productId);
+
+            assertThat(actualResponse).isNotNull();
+            assertThat(actualResponse.id()).isEqualTo(productId);
+            assertThat(actualResponse.name()).isEqualTo("Wireless Headphone");
+            assertThat(actualResponse.imageUrls()).containsExactly(
+                    "https://cdn.example.com/h1.png",
+                    "https://cdn.example.com/h2.png"
+            );
+
+            verify(productRepository, times(1)).findByIdAndActiveTrueAndCategoryActiveTrue(productId);
+            verify(productImageRepository, times(1)).findAllByProductIdOrderByPositionAsc(productId);
+            verify(productMapper, times(1)).toDetailResponse(product, imageUrls);
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when product does not exist or is inactive")
+        void shouldThrowWhenProductNotFoundOrInactive() {
+            UUID productId = UUID.randomUUID();
+
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> productService.getActiveProductById(productId))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+            verify(productRepository, times(1)).findByIdAndActiveTrueAndCategoryActiveTrue(productId);
             verifyNoInteractions(productImageRepository);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(productMapper);

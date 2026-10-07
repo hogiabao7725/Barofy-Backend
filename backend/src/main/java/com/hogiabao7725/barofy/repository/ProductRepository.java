@@ -18,4 +18,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     @EntityGraph(attributePaths = {"category"})
     Optional<Product> findWithCategoryById(UUID id);
+
+    @EntityGraph(attributePaths = {"category"})
+    Optional<Product> findByIdAndActiveTrueAndCategoryActiveTrue(UUID id);
 }
