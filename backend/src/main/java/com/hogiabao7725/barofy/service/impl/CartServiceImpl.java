@@ -120,6 +120,17 @@ public class CartServiceImpl implements CartService {
         return buildCartResponse(cart.getId());
     }
 
+    @Override
+    @Transactional
+    public CartResponse clearCart(UUID userId) {
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.CART_NOT_FOUND));
+
+        cartItemRepository.deleteAllByCartId(cart.getId());
+
+        return cartMapper.toCartResponse(cart.getId(), 0, BigDecimal.ZERO, List.of());
+    }
+
     private void validateQuantity(int quantity, int stock) {
         if (quantity > MAX_ITEM_QUANTITY) {
             throw new AppException(ErrorCode.CART_ITEM_MAX_QUANTITY_EXCEEDED);

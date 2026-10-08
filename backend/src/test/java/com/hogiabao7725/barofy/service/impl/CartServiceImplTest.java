@@ -535,4 +535,43 @@ class CartServiceImplTest {
             verify(cartItemRepository, never()).delete(any());
         }
     }
+
+    @Nested
+    @DisplayName("clearCart()")
+    class ClearCartTests {
+
+        @Test
+        @DisplayName("Should successfully delete all items and return empty cart response")
+        void clearCart_WhenValidCart_ShouldDeleteAllItemsAndReturnEmptyCartResponse() {
+            // Arrange
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+
+            // Act
+            CartResponse response = cartService.clearCart(userId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(cartId);
+            assertThat(response.totalQuantity()).isZero();
+            assertThat(response.totalPrice()).isEqualByComparingTo(BigDecimal.ZERO);
+            assertThat(response.items()).isEmpty();
+
+            verify(cartItemRepository).deleteAllByCartId(cartId);
+        }
+
+        @Test
+        @DisplayName("Should throw CART_NOT_FOUND when cart does not exist for user")
+        void clearCart_WhenCartNotFound_ShouldThrowAppException() {
+            // Arrange
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.clearCart(userId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_NOT_FOUND));
+
+            verify(cartItemRepository, never()).deleteAllByCartId(any());
+        }
+    }
 }

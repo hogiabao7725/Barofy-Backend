@@ -18,6 +18,8 @@ public interface CartService {
 
     CartResponse removeItemFromCart(UUID userId, UUID productId);
 
+    CartResponse clearCart(UUID userId);
+
     // Internals
     void createCart(User user);
 }

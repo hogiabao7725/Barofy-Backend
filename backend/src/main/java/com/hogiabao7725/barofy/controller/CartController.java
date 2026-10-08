@@ -66,4 +66,12 @@ public class CartController {
         CartResponse response = cartService.removeItemFromCart(principal.id(), parsedProductId);
         return ApiResponse.success("Item removed from cart successfully", response);
     }
+
+    @DeleteMapping
+    public ApiResponse<CartResponse> clearCart(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        CartResponse response = cartService.clearCart(principal.id());
+        return ApiResponse.success("Cart cleared successfully", response);
+    }
 }
