@@ -9,6 +9,8 @@ import java.util.UUID;
 public interface CartService {
 
     // APIs
+    CartResponse getCart(UUID userId);
+
     CartResponse addItemToCart(UUID userId, AddToCartRequest request);
 
     // Internals

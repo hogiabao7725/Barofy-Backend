@@ -48,6 +48,15 @@ public class CartServiceImpl implements CartService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public CartResponse getCart(UUID userId) {
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.CART_NOT_FOUND));
+
+        return buildCartResponse(cart.getId());
+    }
+
+    @Override
     @Transactional
     public CartResponse addItemToCart(UUID userId, AddToCartRequest request) {
         Cart cart = cartRepository.findByUserId(userId)
