@@ -11,6 +11,7 @@ import com.hogiabao7725.barofy.util.IdParser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -54,5 +55,15 @@ public class CartController {
         UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.INVALID_INPUT);
         CartResponse response = cartService.updateCartItemQuantity(principal.id(), parsedProductId, request);
         return ApiResponse.success("Cart item updated successfully", response);
+    }
+
+    @DeleteMapping("/items/{productId}")
+    public ApiResponse<CartResponse> removeItemFromCart(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String productId
+    ) {
+        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.INVALID_INPUT);
+        CartResponse response = cartService.removeItemFromCart(principal.id(), parsedProductId);
+        return ApiResponse.success("Item removed from cart successfully", response);
     }
 }

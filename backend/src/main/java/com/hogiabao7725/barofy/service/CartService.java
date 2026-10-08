@@ -16,6 +16,8 @@ public interface CartService {
 
     CartResponse updateCartItemQuantity(UUID userId, UUID productId, UpdateCartItemRequest request);
 
+    CartResponse removeItemFromCart(UUID userId, UUID productId);
+
     // Internals
     void createCart(User user);
 }

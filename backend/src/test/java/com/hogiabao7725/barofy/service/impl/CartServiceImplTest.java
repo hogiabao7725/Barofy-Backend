@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
 import com.hogiabao7725.barofy.entity.Cart;
 import com.hogiabao7725.barofy.entity.CartItem;
@@ -275,6 +276,263 @@ class CartServiceImplTest {
                             .isEqualTo(ErrorCode.INSUFFICIENT_STOCK));
 
             verify(cartItemRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("getCart()")
+    class GetCartTests {
+
+        @Test
+        @DisplayName("Should return cart response with calculated totals excluding unavailable items")
+        void getCart_WhenCartExists_ShouldReturnCartResponse() {
+            // Arrange
+            CartItem availableItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(2)
+                    .build();
+
+            Product outOfStockProduct = Product.builder()
+                    .id(UUID.randomUUID())
+                    .name("Out of Stock Item")
+                    .category(sampleCategory)
+                    .price(new BigDecimal("1000000"))
+                    .stock(0)
+                    .thumbnailKey("products/oos.png")
+                    .active(true)
+                    .build();
+
+            CartItem unavailableItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(outOfStockProduct)
+                    .quantity(1)
+                    .build();
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findAllByCartIdWithProduct(cartId))
+                    .thenReturn(List.of(availableItem, unavailableItem));
+            when(objectStorageService.getPublicUrl(any())).thenReturn("https://cdn.example.com/img.png");
+
+            // Act
+            CartResponse response = cartService.getCart(userId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(cartId);
+            assertThat(response.items()).hasSize(2);
+
+            assertThat(response.items().get(0).isAvailable()).isTrue();
+            assertThat(response.items().get(1).isAvailable()).isFalse();
+
+            assertThat(response.totalQuantity()).isEqualTo(2);
+            assertThat(response.totalPrice()).isEqualByComparingTo(new BigDecimal("5000000"));
+        }
+
+        @Test
+        @DisplayName("Should throw CART_NOT_FOUND when cart does not exist for user")
+        void getCart_WhenCartDoesNotExist_ShouldThrowAppException() {
+            // Arrange
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.getCart(userId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_NOT_FOUND));
+        }
+    }
+
+    @Nested
+    @DisplayName("updateCartItemQuantity()")
+    class UpdateCartItemQuantityTests {
+
+        @Test
+        @DisplayName("Should successfully update item quantity and return cart response")
+        void updateCartItemQuantity_WhenValid_ShouldUpdateQuantityAndReturnCartResponse() {
+            // Arrange
+            UpdateCartItemRequest request = new UpdateCartItemRequest(5);
+
+            CartItem existingItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(2)
+                    .build();
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findWithProductByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.of(existingItem));
+            when(cartItemRepository.findAllByCartIdWithProduct(cartId))
+                    .thenReturn(List.of(existingItem));
+            when(objectStorageService.getPublicUrl(any())).thenReturn("https://cdn.example.com/img.png");
+
+            // Act
+            CartResponse response = cartService.updateCartItemQuantity(userId, productId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(existingItem.getQuantity()).isEqualTo(5);
+            assertThat(response.totalQuantity()).isEqualTo(5);
+            assertThat(response.totalPrice()).isEqualByComparingTo(new BigDecimal("12500000"));
+
+            verify(cartItemRepository).save(existingItem);
+        }
+
+        @Test
+        @DisplayName("Should throw CART_NOT_FOUND when cart does not exist for user")
+        void updateCartItemQuantity_WhenCartNotFound_ShouldThrowAppException() {
+            // Arrange
+            UpdateCartItemRequest request = new UpdateCartItemRequest(3);
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.updateCartItemQuantity(userId, productId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_NOT_FOUND));
+
+            verify(cartItemRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw CART_ITEM_NOT_FOUND when item is not in cart")
+        void updateCartItemQuantity_WhenItemNotFound_ShouldThrowAppException() {
+            // Arrange
+            UpdateCartItemRequest request = new UpdateCartItemRequest(3);
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findWithProductByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.updateCartItemQuantity(userId, productId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
+
+            verify(cartItemRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw CART_ITEM_MAX_QUANTITY_EXCEEDED when quantity exceeds 99")
+        void updateCartItemQuantity_WhenQuantityExceeds99_ShouldThrowAppException() {
+            // Arrange
+            UpdateCartItemRequest request = new UpdateCartItemRequest(100);
+
+            CartItem existingItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(2)
+                    .build();
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findWithProductByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.of(existingItem));
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.updateCartItemQuantity(userId, productId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_ITEM_MAX_QUANTITY_EXCEEDED));
+
+            verify(cartItemRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw INSUFFICIENT_STOCK when quantity exceeds product stock")
+        void updateCartItemQuantity_WhenStockInsufficient_ShouldThrowAppException() {
+            // Arrange
+            sampleProduct.setStock(3);
+            UpdateCartItemRequest request = new UpdateCartItemRequest(4);
+
+            CartItem existingItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(2)
+                    .build();
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findWithProductByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.of(existingItem));
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.updateCartItemQuantity(userId, productId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.INSUFFICIENT_STOCK));
+
+            verify(cartItemRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("removeItemFromCart()")
+    class RemoveItemFromCartTests {
+
+        @Test
+        @DisplayName("Should successfully remove item and return updated cart response")
+        void removeItemFromCart_WhenValid_ShouldDeleteItemAndReturnCartResponse() {
+            // Arrange
+            CartItem existingItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(2)
+                    .build();
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.of(existingItem));
+            when(cartItemRepository.findAllByCartIdWithProduct(cartId))
+                    .thenReturn(List.of());
+
+            // Act
+            CartResponse response = cartService.removeItemFromCart(userId, productId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(cartId);
+            assertThat(response.totalQuantity()).isZero();
+            assertThat(response.totalPrice()).isEqualByComparingTo(BigDecimal.ZERO);
+            assertThat(response.items()).isEmpty();
+
+            verify(cartItemRepository).delete(existingItem);
+        }
+
+        @Test
+        @DisplayName("Should throw CART_NOT_FOUND when cart does not exist for user")
+        void removeItemFromCart_WhenCartNotFound_ShouldThrowAppException() {
+            // Arrange
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.removeItemFromCart(userId, productId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_NOT_FOUND));
+
+            verify(cartItemRepository, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("Should throw CART_ITEM_NOT_FOUND when item is not in cart")
+        void removeItemFromCart_WhenItemNotFound_ShouldThrowAppException() {
+            // Arrange
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.removeItemFromCart(userId, productId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
+
+            verify(cartItemRepository, never()).delete(any());
         }
     }
 }
