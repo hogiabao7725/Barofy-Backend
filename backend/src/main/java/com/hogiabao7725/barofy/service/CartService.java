@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
 import com.hogiabao7725.barofy.entity.User;
 
@@ -12,6 +13,8 @@ public interface CartService {
     CartResponse getCart(UUID userId);
 
     CartResponse addItemToCart(UUID userId, AddToCartRequest request);
+
+    CartResponse updateCartItemQuantity(UUID userId, UUID productId, UpdateCartItemRequest request);
 
     // Internals
     void createCart(User user);

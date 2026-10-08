@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartItemResponse;
 import com.hogiabao7725.barofy.dto.cart.response.CartProductResponse;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
@@ -84,6 +85,23 @@ public class CartServiceImpl implements CartService {
                             cartItemRepository.save(newItem);
                         }
                 );
+
+        return buildCartResponse(cart.getId());
+    }
+
+    @Override
+    @Transactional
+    public CartResponse updateCartItemQuantity(UUID userId, UUID productId, UpdateCartItemRequest request) {
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.CART_NOT_FOUND));
+
+        CartItem item = cartItemRepository.findWithProductByCartIdAndProductId(cart.getId(), productId)
+                .orElseThrow(() -> new AppException(ErrorCode.CART_ITEM_NOT_FOUND));
+
+        validateQuantity(request.quantity(), item.getProduct().getStock());
+
+        item.updateQuantity(request.quantity());
+        cartItemRepository.save(item);
 
         return buildCartResponse(cart.getId());
     }
