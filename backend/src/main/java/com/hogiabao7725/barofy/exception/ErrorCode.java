@@ -39,7 +39,13 @@ public enum ErrorCode {
     // === Category ===
     CATEGORY_NOT_FOUND("Category not found", HttpStatus.NOT_FOUND),
     CATEGORY_NAME_ALREADY_EXISTS("Category name already exists", HttpStatus.CONFLICT),
-    CATEGORY_HAS_PRODUCTS("Cannot delete category because it contains active products", HttpStatus.CONFLICT);
+    CATEGORY_HAS_PRODUCTS("Cannot delete category because it contains active products", HttpStatus.CONFLICT),
+
+    // === Cart ===
+    CART_NOT_FOUND("Cart not found", HttpStatus.NOT_FOUND),
+    CART_ITEM_NOT_FOUND("Item not found in cart", HttpStatus.NOT_FOUND),
+    INSUFFICIENT_STOCK("Insufficient stock for requested quantity", HttpStatus.BAD_REQUEST),
+    CART_ITEM_MAX_QUANTITY_EXCEEDED("Maximum quantity per item is 99", HttpStatus.BAD_REQUEST);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

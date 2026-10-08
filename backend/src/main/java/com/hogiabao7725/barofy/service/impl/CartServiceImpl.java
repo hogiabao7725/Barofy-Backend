@@ -1,18 +1,42 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.response.CartItemResponse;
+import com.hogiabao7725.barofy.dto.cart.response.CartProductResponse;
+import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
 import com.hogiabao7725.barofy.entity.Cart;
+import com.hogiabao7725.barofy.entity.CartItem;
+import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.User;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.mapper.CartMapper;
+import com.hogiabao7725.barofy.repository.CartItemRepository;
 import com.hogiabao7725.barofy.repository.CartRepository;
+import com.hogiabao7725.barofy.repository.ProductRepository;
 import com.hogiabao7725.barofy.service.CartService;
+import com.hogiabao7725.barofy.service.ObjectStorageService;
+import com.hogiabao7725.barofy.util.IdParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class CartServiceImpl implements CartService {
 
+    private static final int MAX_ITEM_QUANTITY = 99;
+
     private final CartRepository cartRepository;
+    private final CartItemRepository cartItemRepository;
+    private final ProductRepository productRepository;
+    private final ObjectStorageService objectStorageService;
+    private final CartMapper cartMapper;
 
     @Override
     @Transactional
@@ -21,5 +45,79 @@ public class CartServiceImpl implements CartService {
                 .user(user)
                 .build();
         cartRepository.save(cart);
+    }
+
+    @Override
+    @Transactional
+    public CartResponse addItemToCart(UUID userId, AddToCartRequest request) {
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.CART_NOT_FOUND));
+
+        UUID productId = IdParser.parseUuid(request.productId(), ErrorCode.PRODUCT_NOT_FOUND);
+        Product product = productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+        cartItemRepository.findByCartIdAndProductId(cart.getId(), productId)
+                .ifPresentOrElse(
+                        existingItem -> {
+                            int targetQuantity = existingItem.getQuantity() + request.quantity();
+                            validateQuantity(targetQuantity, product.getStock());
+                            existingItem.increaseQuantity(request.quantity());
+                            cartItemRepository.save(existingItem);
+                        },
+                        () -> {
+                            validateQuantity(request.quantity(), product.getStock());
+                            CartItem newItem = CartItem.builder()
+                                    .cart(cart)
+                                    .product(product)
+                                    .quantity(request.quantity())
+                                    .build();
+                            cartItemRepository.save(newItem);
+                        }
+                );
+
+        return buildCartResponse(cart.getId());
+    }
+
+    private void validateQuantity(int quantity, int stock) {
+        if (quantity > MAX_ITEM_QUANTITY) {
+            throw new AppException(ErrorCode.CART_ITEM_MAX_QUANTITY_EXCEEDED);
+        }
+        if (quantity > stock) {
+            throw new AppException(ErrorCode.INSUFFICIENT_STOCK);
+        }
+    }
+
+    private CartResponse buildCartResponse(UUID cartId) {
+        List<CartItem> items = cartItemRepository.findAllByCartIdWithProduct(cartId);
+
+        int totalQuantity = 0;
+        BigDecimal totalPrice = BigDecimal.ZERO;
+        List<CartItemResponse> itemResponses = new ArrayList<>(items.size());
+
+        for (CartItem item : items) {
+            CartItemResponse response = toItemResponse(item);
+            if (response.isAvailable()) {
+                totalQuantity += response.quantity();
+                totalPrice = totalPrice.add(response.subtotal());
+            }
+            itemResponses.add(response);
+        }
+
+        return cartMapper.toCartResponse(cartId, totalQuantity, totalPrice, itemResponses);
+    }
+
+    private CartItemResponse toItemResponse(CartItem item) {
+        Product product = item.getProduct();
+        BigDecimal subtotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+
+        boolean isAvailable = product.isActive()
+                && product.getCategory().isActive()
+                && product.getStock() >= item.getQuantity();
+
+        String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
+        CartProductResponse productResponse = cartMapper.toProductResponse(product, imageUrl);
+
+        return cartMapper.toItemResponse(item, productResponse, subtotal, isAvailable);
     }
 }

@@ -1,8 +1,20 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
 import com.hogiabao7725.barofy.entity.Cart;
+import com.hogiabao7725.barofy.entity.CartItem;
+import com.hogiabao7725.barofy.entity.Category;
+import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.User;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.repository.CartItemRepository;
 import com.hogiabao7725.barofy.repository.CartRepository;
+import com.hogiabao7725.barofy.repository.ProductRepository;
+import com.hogiabao7725.barofy.mapper.CartMapper;
+import com.hogiabao7725.barofy.service.ObjectStorageService;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -10,12 +22,18 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.verify;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class CartServiceImplTest {
@@ -23,8 +41,58 @@ class CartServiceImplTest {
     @Mock
     private CartRepository cartRepository;
 
+    @Mock
+    private CartItemRepository cartItemRepository;
+
+    @Mock
+    private ProductRepository productRepository;
+
+    @Mock
+    private ObjectStorageService objectStorageService;
+
+    @Spy
+    private CartMapper cartMapper = org.mapstruct.factory.Mappers.getMapper(CartMapper.class);
+
     @InjectMocks
     private CartServiceImpl cartService;
+
+    private User sampleUser;
+    private Cart sampleCart;
+    private Product sampleProduct;
+    private Category sampleCategory;
+
+    private final UUID userId = UUID.randomUUID();
+    private final UUID cartId = UUID.randomUUID();
+    private final UUID productId = UUID.randomUUID();
+
+    @BeforeEach
+    void setUp() {
+        sampleUser = User.builder()
+                .id(userId)
+                .email("test@example.com")
+                .build();
+
+        sampleCart = Cart.builder()
+                .id(cartId)
+                .user(sampleUser)
+                .build();
+
+        sampleCategory = Category.builder()
+                .id(UUID.randomUUID())
+                .name("Electronics")
+                .active(true)
+                .build();
+
+        sampleProduct = Product.builder()
+                .id(productId)
+                .name("Wireless Headphones")
+                .category(sampleCategory)
+                .price(new BigDecimal("2500000"))
+                .stock(50)
+                .thumbnailKey("products/headphones.png")
+                .active(true)
+                .build();
+    }
 
     @Nested
     @DisplayName("createCart()")
@@ -33,14 +101,8 @@ class CartServiceImplTest {
         @Test
         @DisplayName("Should successfully create and save a new cart for user")
         void createCart_WhenValidUser_ShouldSaveCart() {
-            // Arrange
-            User user = User.builder()
-                    .id(UUID.randomUUID())
-                    .email("test@example.com")
-                    .build();
-
             // Act
-            cartService.createCart(user);
+            cartService.createCart(sampleUser);
 
             // Assert
             ArgumentCaptor<Cart> cartCaptor = ArgumentCaptor.forClass(Cart.class);
@@ -48,7 +110,171 @@ class CartServiceImplTest {
 
             Cart savedCart = cartCaptor.getValue();
             assertThat(savedCart).isNotNull();
-            assertThat(savedCart.getUser()).isEqualTo(user);
+            assertThat(savedCart.getUser()).isEqualTo(sampleUser);
+        }
+    }
+
+    @Nested
+    @DisplayName("addItemToCart()")
+    class AddItemToCartTests {
+
+        @Test
+        @DisplayName("Should successfully add a new item to cart")
+        void addItemToCart_WhenNewItem_ShouldCreateCartItemAndReturnCartResponse() {
+            // Arrange
+            AddToCartRequest request = new AddToCartRequest(productId.toString(), 2);
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.of(sampleProduct));
+            when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.empty());
+
+            CartItem createdItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(2)
+                    .build();
+
+            when(cartItemRepository.findAllByCartIdWithProduct(cartId))
+                    .thenReturn(List.of(createdItem));
+            when(objectStorageService.getPublicUrl("products/headphones.png"))
+                    .thenReturn("https://cdn.example.com/headphones.png");
+
+            // Act
+            CartResponse response = cartService.addItemToCart(userId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(cartId);
+            assertThat(response.totalQuantity()).isEqualTo(2);
+            assertThat(response.totalPrice()).isEqualByComparingTo(new BigDecimal("5000000"));
+            assertThat(response.items()).hasSize(1);
+            assertThat(response.items().getFirst().product().name()).isEqualTo("Wireless Headphones");
+            assertThat(response.items().getFirst().isAvailable()).isTrue();
+
+            verify(cartItemRepository).save(any(CartItem.class));
+        }
+
+        @Test
+        @DisplayName("Should accumulate quantity when item already exists in cart")
+        void addItemToCart_WhenItemAlreadyExists_ShouldAccumulateQuantity() {
+            // Arrange
+            AddToCartRequest request = new AddToCartRequest(productId.toString(), 3);
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.of(sampleProduct));
+
+            CartItem existingItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(2)
+                    .build();
+
+            when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.of(existingItem));
+
+            when(cartItemRepository.findAllByCartIdWithProduct(cartId))
+                    .thenReturn(List.of(existingItem));
+            when(objectStorageService.getPublicUrl(any())).thenReturn("https://cdn.example.com/img.png");
+
+            // Act
+            CartResponse response = cartService.addItemToCart(userId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(existingItem.getQuantity()).isEqualTo(5);
+            verify(cartItemRepository).save(existingItem);
+        }
+
+        @Test
+        @DisplayName("Should throw CART_NOT_FOUND when cart does not exist for user")
+        void addItemToCart_WhenCartDoesNotExist_ShouldThrowAppException() {
+            // Arrange
+            AddToCartRequest request = new AddToCartRequest(productId.toString(), 1);
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.addItemToCart(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_NOT_FOUND));
+
+            verify(cartItemRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when product is inactive or not found")
+        void addItemToCart_WhenProductNotFound_ShouldThrowAppException() {
+            // Arrange
+            AddToCartRequest request = new AddToCartRequest(productId.toString(), 1);
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.addItemToCart(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.PRODUCT_NOT_FOUND));
+
+            verify(cartItemRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw CART_ITEM_MAX_QUANTITY_EXCEEDED when quantity exceeds 99")
+        void addItemToCart_WhenQuantityExceeds99_ShouldThrowAppException() {
+            // Arrange
+            AddToCartRequest request = new AddToCartRequest(productId.toString(), 10);
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.of(sampleProduct));
+
+            CartItem existingItem = CartItem.builder()
+                    .id(UUID.randomUUID())
+                    .cart(sampleCart)
+                    .product(sampleProduct)
+                    .quantity(95)
+                    .build();
+
+            when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.of(existingItem));
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.addItemToCart(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_ITEM_MAX_QUANTITY_EXCEEDED));
+
+            verify(cartItemRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw INSUFFICIENT_STOCK when quantity exceeds product stock")
+        void addItemToCart_WhenStockInsufficient_ShouldThrowAppException() {
+            // Arrange
+            sampleProduct.setStock(5);
+            AddToCartRequest request = new AddToCartRequest(productId.toString(), 6);
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.of(sampleProduct));
+            when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.addItemToCart(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.INSUFFICIENT_STOCK));
+
+            verify(cartItemRepository, never()).save(any());
         }
     }
 }

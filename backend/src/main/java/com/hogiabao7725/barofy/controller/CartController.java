@@ -1,0 +1,31 @@
+package com.hogiabao7725.barofy.controller;
+
+import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
+import com.hogiabao7725.barofy.dto.common.ApiResponse;
+import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
+import com.hogiabao7725.barofy.service.CartService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/cart")
+@RequiredArgsConstructor
+public class CartController {
+
+    private final CartService cartService;
+
+    @PostMapping("/items")
+    public ApiResponse<CartResponse> addItemToCart(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody AddToCartRequest request
+    ) {
+        CartResponse response = cartService.addItemToCart(principal.id(), request);
+        return ApiResponse.success("Item added to cart successfully", response);
+    }
+}
