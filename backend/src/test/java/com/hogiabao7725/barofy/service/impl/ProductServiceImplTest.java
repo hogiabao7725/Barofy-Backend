@@ -480,6 +480,47 @@ class ProductServiceImplTest {
     }
 
     @Nested
+    @DisplayName("getActiveEntityById()")
+    class GetActiveEntityByIdTests {
+
+        @Test
+        @DisplayName("Should return active Product entity when found")
+        void shouldReturnProductWhenFound() {
+            UUID productId = UUID.randomUUID();
+            Product product = Product.builder()
+                    .id(productId)
+                    .name("Active Product")
+                    .active(true)
+                    .build();
+
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.of(product));
+
+            Product result = productService.getActiveEntityById(productId);
+
+            assertThat(result).isNotNull();
+            assertThat(result.getId()).isEqualTo(productId);
+            assertThat(result.getName()).isEqualTo("Active Product");
+            verify(productRepository, times(1)).findByIdAndActiveTrueAndCategoryActiveTrue(productId);
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when product does not exist or is inactive")
+        void shouldThrowWhenNotFound() {
+            UUID productId = UUID.randomUUID();
+
+            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
+                    .thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> productService.getActiveEntityById(productId))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+            verify(productRepository, times(1)).findByIdAndActiveTrueAndCategoryActiveTrue(productId);
+        }
+    }
+
+    @Nested
     @DisplayName("getProductByIdForAdmin()")
     class GetProductByIdForAdminTests {
 

@@ -14,5 +14,7 @@ public interface UserService {
 
     Optional<User> findById(UUID id);
 
+    User getReferenceById(UUID id);
+
     User save(User user);
 }
