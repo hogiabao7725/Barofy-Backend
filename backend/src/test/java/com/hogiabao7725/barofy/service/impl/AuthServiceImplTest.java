@@ -16,6 +16,7 @@ import com.hogiabao7725.barofy.mapper.UserMapper;
 import com.hogiabao7725.barofy.security.jwt.JwtTokenProvider;
 import com.hogiabao7725.barofy.security.jwt.TokenClaims;
 import com.hogiabao7725.barofy.security.userdetails.CustomUserDetails;
+import com.hogiabao7725.barofy.service.CartService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.RefreshTokenService;
 import com.hogiabao7725.barofy.service.TokenBlacklistService;
@@ -49,6 +50,9 @@ class AuthServiceImplTest {
 
     @Mock
     private UserService userService;
+
+    @Mock
+    private CartService cartService;
 
     @Mock
     private UserMapper userMapper;
@@ -133,6 +137,7 @@ class AuthServiceImplTest {
             assertThat(actualResponse).isNotNull();
             assertThat(actualResponse.email()).isEqualTo(email);
             verify(userService).save(any(User.class));
+            verify(cartService).createCart(any(User.class));
         }
 
         @Test
@@ -148,6 +153,7 @@ class AuthServiceImplTest {
                             .isEqualTo(ErrorCode.AUTH_EMAIL_ALREADY_EXISTS));
 
             verify(userService, never()).save(any());
+            verify(cartService, never()).createCart(any());
         }
     }
 

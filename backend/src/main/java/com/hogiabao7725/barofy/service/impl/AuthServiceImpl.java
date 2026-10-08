@@ -16,7 +16,12 @@ import com.hogiabao7725.barofy.mapper.UserMapper;
 import com.hogiabao7725.barofy.security.jwt.JwtTokenProvider;
 import com.hogiabao7725.barofy.security.jwt.TokenClaims;
 import com.hogiabao7725.barofy.security.userdetails.CustomUserDetails;
-import com.hogiabao7725.barofy.service.*;
+import com.hogiabao7725.barofy.service.AuthService;
+import com.hogiabao7725.barofy.service.CartService;
+import com.hogiabao7725.barofy.service.ObjectStorageService;
+import com.hogiabao7725.barofy.service.RefreshTokenService;
+import com.hogiabao7725.barofy.service.TokenBlacklistService;
+import com.hogiabao7725.barofy.service.UserService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -37,6 +42,7 @@ public class AuthServiceImpl implements AuthService {
     private static final String DEFAULT_IMAGE_KEY = "default/avatar.svg";
 
     private final UserService userService;
+    private final CartService cartService;
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
     private final ObjectStorageService objectStorageService;
@@ -58,8 +64,9 @@ public class AuthServiceImpl implements AuthService {
         user.setImageKey(DEFAULT_IMAGE_KEY);
         user.setRole(UserRole.ROLE_CUSTOMER);
         user.setStatus(UserStatus.ACTIVE);
-
         userService.save(user);
+
+        cartService.createCart(user);
 
         String imageUrl = objectStorageService.getPublicUrl(user.getImageKey());
         return userMapper.toResponse(user, imageUrl);
