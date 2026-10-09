@@ -73,6 +73,12 @@ public class WishlistServiceImpl implements WishlistService {
         wishlistItemRepository.deleteByUserIdAndProductId(userId, productId);
     }
 
+    @Override
+    @Transactional
+    public void clearWishlist(UUID userId) {
+        wishlistItemRepository.deleteAllByUserId(userId);
+    }
+
     private WishlistItemResponse toItemResponse(WishlistItem item, Product product) {
         String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
         boolean isAvailable = product.isActive() && product.getCategory().isActive();

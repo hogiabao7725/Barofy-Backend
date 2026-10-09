@@ -61,6 +61,14 @@ public class WishlistController {
     ) {
         UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
         wishlistService.removeFromWishlist(principal.id(), parsedProductId);
-        return ApiResponse.success("Product removed from wishlist successfully", null);
+        return ApiResponse.success("Product removed from wishlist successfully");
+    }
+
+    @DeleteMapping
+    public ApiResponse<Void> clearWishlist(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        wishlistService.clearWishlist(principal.id());
+        return ApiResponse.success("Wishlist cleared successfully");
     }
 }

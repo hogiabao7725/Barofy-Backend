@@ -15,4 +15,6 @@ public interface WishlistService {
     WishlistCheckResponse checkWishlist(UUID userId, UUID productId);
 
     void removeFromWishlist(UUID userId, UUID productId);
+
+    void clearWishlist(UUID userId);
 }
