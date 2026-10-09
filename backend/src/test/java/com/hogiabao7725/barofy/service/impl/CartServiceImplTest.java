@@ -12,7 +12,7 @@ import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.repository.CartItemRepository;
 import com.hogiabao7725.barofy.repository.CartRepository;
-import com.hogiabao7725.barofy.repository.ProductRepository;
+import com.hogiabao7725.barofy.service.ProductService;
 import com.hogiabao7725.barofy.mapper.CartMapper;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,7 +46,7 @@ class CartServiceImplTest {
     private CartItemRepository cartItemRepository;
 
     @Mock
-    private ProductRepository productRepository;
+    private ProductService productService;
 
     @Mock
     private ObjectStorageService objectStorageService;
@@ -126,8 +126,7 @@ class CartServiceImplTest {
             AddToCartRequest request = new AddToCartRequest(productId.toString(), 2);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
-            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
-                    .thenReturn(Optional.of(sampleProduct));
+            when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);
             when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
                     .thenReturn(Optional.empty());
 
@@ -165,8 +164,7 @@ class CartServiceImplTest {
             AddToCartRequest request = new AddToCartRequest(productId.toString(), 3);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
-            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
-                    .thenReturn(Optional.of(sampleProduct));
+            when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);
 
             CartItem existingItem = CartItem.builder()
                     .id(UUID.randomUUID())
@@ -215,8 +213,8 @@ class CartServiceImplTest {
             AddToCartRequest request = new AddToCartRequest(productId.toString(), 1);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
-            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
-                    .thenReturn(Optional.empty());
+            when(productService.getActiveEntityById(productId))
+                    .thenThrow(new AppException(ErrorCode.PRODUCT_NOT_FOUND));
 
             // Act & Assert
             assertThatThrownBy(() -> cartService.addItemToCart(userId, request))
@@ -234,8 +232,7 @@ class CartServiceImplTest {
             AddToCartRequest request = new AddToCartRequest(productId.toString(), 10);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
-            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
-                    .thenReturn(Optional.of(sampleProduct));
+            when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);
 
             CartItem existingItem = CartItem.builder()
                     .id(UUID.randomUUID())
@@ -264,8 +261,7 @@ class CartServiceImplTest {
             AddToCartRequest request = new AddToCartRequest(productId.toString(), 6);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
-            when(productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId))
-                    .thenReturn(Optional.of(sampleProduct));
+            when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);
             when(cartItemRepository.findByCartIdAndProductId(cartId, productId))
                     .thenReturn(Optional.empty());
 

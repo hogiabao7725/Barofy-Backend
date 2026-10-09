@@ -14,9 +14,9 @@ import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.CartMapper;
 import com.hogiabao7725.barofy.repository.CartItemRepository;
 import com.hogiabao7725.barofy.repository.CartRepository;
-import com.hogiabao7725.barofy.repository.ProductRepository;
 import com.hogiabao7725.barofy.service.CartService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
+import com.hogiabao7725.barofy.service.ProductService;
 import com.hogiabao7725.barofy.util.IdParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -35,7 +35,7 @@ public class CartServiceImpl implements CartService {
 
     private final CartRepository cartRepository;
     private final CartItemRepository cartItemRepository;
-    private final ProductRepository productRepository;
+    private final ProductService productService;
     private final ObjectStorageService objectStorageService;
     private final CartMapper cartMapper;
 
@@ -64,8 +64,7 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new AppException(ErrorCode.CART_NOT_FOUND));
 
         UUID productId = IdParser.parseUuid(request.productId(), ErrorCode.PRODUCT_NOT_FOUND);
-        Product product = productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(productId)
-                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+        Product product = productService.getActiveEntityById(productId);
 
         cartItemRepository.findByCartIdAndProductId(cart.getId(), productId)
                 .ifPresentOrElse(
