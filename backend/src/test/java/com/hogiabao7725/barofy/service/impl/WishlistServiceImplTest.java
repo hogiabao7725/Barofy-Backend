@@ -251,4 +251,19 @@ class WishlistServiceImplTest {
             verify(wishlistItemRepository).findAllByUserIdOrderByCreatedAtDesc(userId);
         }
     }
+
+    @Nested
+    @DisplayName("removeFromWishlist()")
+    class RemoveFromWishlistTests {
+
+        @Test
+        @DisplayName("Should invoke deleteByUserIdAndProductId with userId and productId")
+        void removeFromWishlist_ShouldCallRepositoryDelete() {
+            // Act
+            wishlistService.removeFromWishlist(userId, productId);
+
+            // Assert
+            verify(wishlistItemRepository).deleteByUserIdAndProductId(userId, productId);
+        }
+    }
 }

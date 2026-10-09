@@ -10,4 +10,6 @@ public interface WishlistService {
     List<WishlistItemResponse> getWishlist(UUID userId);
 
     WishlistItemResponse addToWishlist(UUID userId, UUID productId);
+
+    void removeFromWishlist(UUID userId, UUID productId);
 }

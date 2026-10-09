@@ -65,4 +65,10 @@ public class WishlistServiceImpl implements WishlistService {
         WishlistProductResponse productResponse = wishlistMapper.toProductResponse(product, imageUrl, isAvailable);
         return wishlistMapper.toItemResponse(item, productResponse);
     }
+
+    @Override
+    @Transactional
+    public void removeFromWishlist(UUID userId, UUID productId) {
+        wishlistItemRepository.deleteByUserIdAndProductId(userId, productId);
+    }
 }

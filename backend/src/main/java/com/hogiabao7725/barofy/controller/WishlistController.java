@@ -8,6 +8,7 @@ import com.hogiabao7725.barofy.service.WishlistService;
 import com.hogiabao7725.barofy.util.IdParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -40,5 +41,15 @@ public class WishlistController {
         UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
         WishlistItemResponse response = wishlistService.addToWishlist(principal.id(), parsedProductId);
         return ApiResponse.success("Product added to wishlist successfully", response);
+    }
+
+    @DeleteMapping("/{productId}")
+    public ApiResponse<Void> removeFromWishlist(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String productId
+    ) {
+        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
+        wishlistService.removeFromWishlist(principal.id(), parsedProductId);
+        return ApiResponse.success("Product removed from wishlist successfully", null);
     }
 }
