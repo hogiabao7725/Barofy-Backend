@@ -5,12 +5,14 @@ import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
+import com.hogiabao7725.barofy.entity.Product;
 
 import java.util.List;
 import java.util.UUID;
 
 public interface ProductService {
 
+    // APIs
     AdminProductDetailResponse createProduct(AdminProductRequest request);
 
     List<AdminProductSummaryResponse> getAllProductsForAdmin();
@@ -24,5 +26,8 @@ public interface ProductService {
     List<ProductSummaryResponse> getActiveProducts();
 
     ProductDetailResponse getActiveProductById(UUID id);
+
+    // Internal
+    Product getActiveEntityById(UUID id);
 }
 

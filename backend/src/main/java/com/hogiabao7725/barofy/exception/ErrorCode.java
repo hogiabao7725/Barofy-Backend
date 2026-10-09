@@ -45,7 +45,11 @@ public enum ErrorCode {
     CART_NOT_FOUND("Cart not found", HttpStatus.NOT_FOUND),
     CART_ITEM_NOT_FOUND("Item not found in cart", HttpStatus.NOT_FOUND),
     INSUFFICIENT_STOCK("Insufficient stock for requested quantity", HttpStatus.BAD_REQUEST),
-    CART_ITEM_MAX_QUANTITY_EXCEEDED("Maximum quantity per item is 99", HttpStatus.BAD_REQUEST);
+    CART_ITEM_MAX_QUANTITY_EXCEEDED("Maximum quantity per item is 99", HttpStatus.BAD_REQUEST),
+
+    // === Wishlist ===
+    WISHLIST_ITEM_NOT_FOUND("Item not found in wishlist", HttpStatus.NOT_FOUND),
+    PRODUCT_ALREADY_IN_WISHLIST("Product already in wishlist", HttpStatus.CONFLICT);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

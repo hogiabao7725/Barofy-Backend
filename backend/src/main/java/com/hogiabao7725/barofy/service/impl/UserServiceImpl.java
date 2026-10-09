@@ -35,6 +35,11 @@ public class UserServiceImpl implements UserService {
     }
 
     @Override
+    public User getReferenceById(UUID id) {
+        return userRepository.getReferenceById(id);
+    }
+
+    @Override
     @Transactional
     public User save(User user) {
         return userRepository.save(user);

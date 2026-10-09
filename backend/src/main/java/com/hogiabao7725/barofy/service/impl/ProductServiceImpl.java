@@ -144,6 +144,13 @@ public class ProductServiceImpl implements ProductService {
         return productMapper.toAdminDetailResponse(product, imageResponses);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Product getActiveEntityById(UUID id) {
+        return productRepository.findByIdAndActiveTrueAndCategoryActiveTrue(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+    }
+
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {
         List<ProductImage> images = new ArrayList<>(imageKeys.size());
         for (int i = 0; i < imageKeys.size(); i++) {
