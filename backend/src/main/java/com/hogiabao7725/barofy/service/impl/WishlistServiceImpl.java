@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistProductResponse;
 import com.hogiabao7725.barofy.entity.Product;
@@ -59,16 +60,23 @@ public class WishlistServiceImpl implements WishlistService {
         return toItemResponse(savedItem, product);
     }
 
-    private WishlistItemResponse toItemResponse(WishlistItem item, Product product) {
-        String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
-        boolean isAvailable = product.isActive() && product.getCategory().isActive();
-        WishlistProductResponse productResponse = wishlistMapper.toProductResponse(product, imageUrl, isAvailable);
-        return wishlistMapper.toItemResponse(item, productResponse);
+    @Override
+    @Transactional(readOnly = true)
+    public WishlistCheckResponse checkWishlist(UUID userId, UUID productId) {
+        boolean inWishlist = wishlistItemRepository.existsByUserIdAndProductId(userId, productId);
+        return new WishlistCheckResponse(productId, inWishlist);
     }
 
     @Override
     @Transactional
     public void removeFromWishlist(UUID userId, UUID productId) {
         wishlistItemRepository.deleteByUserIdAndProductId(userId, productId);
+    }
+
+    private WishlistItemResponse toItemResponse(WishlistItem item, Product product) {
+        String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
+        boolean isAvailable = product.isActive() && product.getCategory().isActive();
+        WishlistProductResponse productResponse = wishlistMapper.toProductResponse(product, imageUrl, isAvailable);
+        return wishlistMapper.toItemResponse(item, productResponse);
     }
 }

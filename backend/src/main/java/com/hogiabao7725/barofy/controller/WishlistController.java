@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
+import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
@@ -41,6 +42,16 @@ public class WishlistController {
         UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
         WishlistItemResponse response = wishlistService.addToWishlist(principal.id(), parsedProductId);
         return ApiResponse.success("Product added to wishlist successfully", response);
+    }
+
+    @GetMapping("/{productId}/check")
+    public ApiResponse<WishlistCheckResponse> checkWishlist(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String productId
+    ) {
+        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
+        WishlistCheckResponse response = wishlistService.checkWishlist(principal.id(), parsedProductId);
+        return ApiResponse.success("Wishlist status checked successfully", response);
     }
 
     @DeleteMapping("/{productId}")

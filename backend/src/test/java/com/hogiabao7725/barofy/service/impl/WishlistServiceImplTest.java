@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
@@ -264,6 +265,43 @@ class WishlistServiceImplTest {
 
             // Assert
             verify(wishlistItemRepository).deleteByUserIdAndProductId(userId, productId);
+        }
+    }
+
+    @Nested
+    @DisplayName("checkWishlist()")
+    class CheckWishlistTests {
+
+        @Test
+        @DisplayName("Should return inWishlist=true when product is in wishlist")
+        void checkWishlist_WhenInWishlist_ShouldReturnTrue() {
+            // Arrange
+            when(wishlistItemRepository.existsByUserIdAndProductId(userId, productId)).thenReturn(true);
+
+            // Act
+            WishlistCheckResponse response = wishlistService.checkWishlist(userId, productId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.productId()).isEqualTo(productId);
+            assertThat(response.inWishlist()).isTrue();
+            verify(wishlistItemRepository).existsByUserIdAndProductId(userId, productId);
+        }
+
+        @Test
+        @DisplayName("Should return inWishlist=false when product is not in wishlist")
+        void checkWishlist_WhenNotInWishlist_ShouldReturnFalse() {
+            // Arrange
+            when(wishlistItemRepository.existsByUserIdAndProductId(userId, productId)).thenReturn(false);
+
+            // Act
+            WishlistCheckResponse response = wishlistService.checkWishlist(userId, productId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.productId()).isEqualTo(productId);
+            assertThat(response.inWishlist()).isFalse();
+            verify(wishlistItemRepository).existsByUserIdAndProductId(userId, productId);
         }
     }
 }
