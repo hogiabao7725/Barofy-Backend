@@ -164,4 +164,91 @@ class WishlistServiceImplTest {
             verify(wishlistItemRepository, never()).save(any());
         }
     }
+
+    @Nested
+    @DisplayName("getWishlist()")
+    class GetWishlistTests {
+
+        @Test
+        @DisplayName("Should return wishlist items correctly mapped with isAvailable flag")
+        void getWishlist_WhenItemsExist_ShouldReturnListOfWishlistItemResponse() {
+            // Arrange
+            Category inactiveCategory = Category.builder()
+                    .id(UUID.randomUUID())
+                    .name("Books")
+                    .active(false)
+                    .build();
+
+            Product inactiveCatProduct = Product.builder()
+                    .id(UUID.randomUUID())
+                    .name("Java in Action")
+                    .category(inactiveCategory)
+                    .price(new BigDecimal("500000"))
+                    .stock(10)
+                    .thumbnailKey("products/book.png")
+                    .active(true)
+                    .build();
+
+            Instant now = Instant.now();
+            UUID item1Id = UUID.randomUUID();
+            UUID item2Id = UUID.randomUUID();
+
+            WishlistItem item1 = WishlistItem.builder()
+                    .user(sampleUser)
+                    .product(sampleProduct)
+                    .build();
+            ReflectionTestUtils.setField(item1, "id", item1Id);
+            ReflectionTestUtils.setField(item1, "createdAt", now);
+
+            WishlistItem item2 = WishlistItem.builder()
+                    .user(sampleUser)
+                    .product(inactiveCatProduct)
+                    .build();
+            ReflectionTestUtils.setField(item2, "id", item2Id);
+            ReflectionTestUtils.setField(item2, "createdAt", now.minusSeconds(60));
+
+            when(wishlistItemRepository.findAllByUserIdOrderByCreatedAtDesc(userId))
+                    .thenReturn(java.util.List.of(item1, item2));
+            when(objectStorageService.getPublicUrl("products/headphones.png"))
+                    .thenReturn("https://cdn.example.com/headphones.png");
+            when(objectStorageService.getPublicUrl("products/book.png"))
+                    .thenReturn("https://cdn.example.com/book.png");
+
+            // Act
+            java.util.List<WishlistItemResponse> result = wishlistService.getWishlist(userId);
+
+            // Assert
+            assertThat(result).hasSize(2);
+
+            WishlistItemResponse first = result.get(0);
+            assertThat(first.id()).isEqualTo(item1Id);
+            assertThat(first.addedAt()).isEqualTo(now);
+            assertThat(first.product().id()).isEqualTo(productId);
+            assertThat(first.product().name()).isEqualTo("Wireless Headphones");
+            assertThat(first.product().imageUrl()).isEqualTo("https://cdn.example.com/headphones.png");
+            assertThat(first.product().isAvailable()).isTrue();
+
+            WishlistItemResponse second = result.get(1);
+            assertThat(second.id()).isEqualTo(item2Id);
+            assertThat(second.product().id()).isEqualTo(inactiveCatProduct.getId());
+            assertThat(second.product().isAvailable()).isFalse(); // Category is inactive
+
+            verify(wishlistItemRepository).findAllByUserIdOrderByCreatedAtDesc(userId);
+        }
+
+        @Test
+        @DisplayName("Should return empty list when user has no items in wishlist")
+        void getWishlist_WhenEmpty_ShouldReturnEmptyList() {
+            // Arrange
+            when(wishlistItemRepository.findAllByUserIdOrderByCreatedAtDesc(userId))
+                    .thenReturn(java.util.List.of());
+
+            // Act
+            java.util.List<WishlistItemResponse> result = wishlistService.getWishlist(userId);
+
+            // Assert
+            assertThat(result).isEmpty();
+            verify(wishlistItemRepository).findAllByUserIdOrderByCreatedAtDesc(userId);
+        }
+    }
 }

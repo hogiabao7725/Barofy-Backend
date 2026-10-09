@@ -17,6 +17,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -28,6 +29,14 @@ public class WishlistServiceImpl implements WishlistService {
     private final UserService userService;
     private final ObjectStorageService objectStorageService;
     private final WishlistMapper wishlistMapper;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<WishlistItemResponse> getWishlist(UUID userId) {
+        return wishlistItemRepository.findAllByUserIdOrderByCreatedAtDesc(userId).stream()
+                .map(item -> toItemResponse(item, item.getProduct()))
+                .toList();
+    }
 
     @Override
     @Transactional

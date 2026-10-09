@@ -8,11 +8,13 @@ import com.hogiabao7725.barofy.service.WishlistService;
 import com.hogiabao7725.barofy.util.IdParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -21,6 +23,14 @@ import java.util.UUID;
 public class WishlistController {
 
     private final WishlistService wishlistService;
+
+    @GetMapping
+    public ApiResponse<List<WishlistItemResponse>> getWishlist(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        List<WishlistItemResponse> response = wishlistService.getWishlist(principal.id());
+        return ApiResponse.success("Wishlist fetched successfully", response);
+    }
 
     @PostMapping("/{productId}")
     public ApiResponse<WishlistItemResponse> addToWishlist(
