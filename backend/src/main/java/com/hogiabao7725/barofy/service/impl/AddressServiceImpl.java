@@ -97,4 +97,21 @@ public class AddressServiceImpl implements AddressService {
         Address updatedAddress = addressRepository.save(address);
         return addressMapper.toResponse(updatedAddress);
     }
+
+    @Override
+    @Transactional
+    public AddressResponse setDefaultAddress(UUID userId, UUID id) {
+        Address address = addressRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ADDRESS_NOT_FOUND));
+
+        if (address.isDefaultAddress()) {
+            return addressMapper.toResponse(address);
+        }
+
+        addressRepository.resetDefaultAddressByUserId(userId);
+        address.setDefaultAddress(true);
+
+        Address updatedAddress = addressRepository.save(address);
+        return addressMapper.toResponse(updatedAddress);
+    }
 }

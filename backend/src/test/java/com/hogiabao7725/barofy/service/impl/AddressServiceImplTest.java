@@ -537,4 +537,90 @@ class AddressServiceImplTest {
             verify(addressRepository, never()).resetDefaultAddressByUserId(any());
         }
     }
+
+    @Nested
+    @DisplayName("setDefaultAddress()")
+    class SetDefaultAddressTests {
+
+        private UUID addrId;
+        private Address sampleAddress;
+
+        @BeforeEach
+        void setUpSetDefault() {
+            addrId = UUID.randomUUID();
+            sampleAddress = Address.builder()
+                    .user(sampleUser)
+                    .label("Văn phòng")
+                    .fullName("Hồ Gia Bảo")
+                    .phoneNumber("+84909876543")
+                    .streetAddress("456 Lê Lợi")
+                    .ward("Phường Bến Thành")
+                    .state("Quận 1")
+                    .city("TP.HCM")
+                    .defaultAddress(false)
+                    .build();
+            ReflectionTestUtils.setField(sampleAddress, "id", addrId);
+            ReflectionTestUtils.setField(sampleAddress, "createdAt", Instant.now());
+            ReflectionTestUtils.setField(sampleAddress, "updatedAt", Instant.now());
+        }
+
+        @Test
+        @DisplayName("Should throw ADDRESS_NOT_FOUND when address does not exist")
+        void setDefaultAddress_WhenNotFound_ShouldThrowAppException() {
+            // Arrange
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> addressService.setDefaultAddress(userId, addrId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND));
+
+            verify(addressRepository, never()).resetDefaultAddressByUserId(any());
+            verify(addressRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should return immediately when address is already default (idempotent)")
+        void setDefaultAddress_WhenAlreadyDefault_ShouldReturnImmediately() {
+            // Arrange
+            sampleAddress.setDefaultAddress(true);
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(sampleAddress));
+
+            // Act
+            AddressResponse response = addressService.setDefaultAddress(userId, addrId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.isDefault()).isTrue();
+
+            verify(addressRepository, never()).resetDefaultAddressByUserId(any());
+            verify(addressRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should reset old default and set this address to default when currently non-default")
+        void setDefaultAddress_WhenNotDefault_ShouldResetOldAndSetDefault() {
+            // Arrange
+            sampleAddress.setDefaultAddress(false);
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(sampleAddress));
+            when(addressRepository.save(any(Address.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            AddressResponse response = addressService.setDefaultAddress(userId, addrId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.isDefault()).isTrue();
+
+            verify(addressRepository).resetDefaultAddressByUserId(userId);
+
+            ArgumentCaptor<Address> captor = ArgumentCaptor.forClass(Address.class);
+            verify(addressRepository).save(captor.capture());
+            assertThat(captor.getValue().isDefaultAddress()).isTrue();
+        }
+    }
 }

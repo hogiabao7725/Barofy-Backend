@@ -12,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -75,5 +76,15 @@ public class AddressController {
         UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
         AddressResponse response = addressService.updateAddress(principal.id(), addressId, request);
         return ApiResponse.success("Address updated successfully", response);
+    }
+
+    @PatchMapping("/{id}/default")
+    public ApiResponse<AddressResponse> setDefaultAddress(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String id
+    ) {
+        UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
+        AddressResponse response = addressService.setDefaultAddress(principal.id(), addressId);
+        return ApiResponse.success("Address set as default successfully", response);
     }
 }

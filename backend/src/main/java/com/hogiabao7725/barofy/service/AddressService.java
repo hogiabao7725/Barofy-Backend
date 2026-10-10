@@ -17,4 +17,6 @@ public interface AddressService {
     AddressResponse getAddressById(UUID userId, UUID id);
 
     AddressResponse updateAddress(UUID userId, UUID id, AddressRequest request);
+
+    AddressResponse setDefaultAddress(UUID userId, UUID id);
 }
