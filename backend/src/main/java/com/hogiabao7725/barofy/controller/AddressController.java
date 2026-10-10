@@ -33,6 +33,14 @@ public class AddressController {
         return ApiResponse.success("Addresses retrieved successfully", response);
     }
 
+    @GetMapping("/default")
+    public ApiResponse<AddressResponse> getDefaultAddress(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        AddressResponse response = addressService.getDefaultAddress(principal.id());
+        return ApiResponse.success("Default address retrieved successfully", response);
+    }
+
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public ApiResponse<AddressResponse> createAddress(

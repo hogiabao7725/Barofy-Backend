@@ -37,6 +37,14 @@ public class AddressServiceImpl implements AddressService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AddressResponse getDefaultAddress(UUID userId) {
+        Address address = addressRepository.findByUserIdAndDefaultAddressTrue(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ADDRESS_NOT_FOUND, "Default address not found"));
+        return addressMapper.toResponse(address);
+    }
+
+    @Override
     @Transactional
     public AddressResponse createAddress(UUID userId, AddressCreateRequest request) {
         long currentCount = addressRepository.countByUserId(userId);

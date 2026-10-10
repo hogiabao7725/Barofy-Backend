@@ -24,6 +24,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -267,6 +268,66 @@ class AddressServiceImplTest {
             // Assert
             assertThat(result).isEmpty();
             verify(addressRepository).findByUserIdOrderByDefaultAddressDescCreatedAtDesc(userId);
+        }
+    }
+
+    @Nested
+    @DisplayName("getDefaultAddress()")
+    class GetDefaultAddressTests {
+
+        @Test
+        @DisplayName("Should return default address response when default address exists")
+        void getDefaultAddress_WhenExists_ShouldReturnResponse() {
+            // Arrange
+            Instant now = Instant.now();
+            UUID addrId = UUID.randomUUID();
+            Address defaultAddr = Address.builder()
+                    .user(sampleUser)
+                    .label("Nhà riêng")
+                    .fullName("Hồ Gia Bảo")
+                    .phoneNumber("+84901234567")
+                    .streetAddress("123 Nguyễn Huệ")
+                    .ward("Phường Bến Nghé")
+                    .state("Quận 1")
+                    .city("TP.HCM")
+                    .defaultAddress(true)
+                    .build();
+            ReflectionTestUtils.setField(defaultAddr, "id", addrId);
+            ReflectionTestUtils.setField(defaultAddr, "createdAt", now);
+            ReflectionTestUtils.setField(defaultAddr, "updatedAt", now);
+
+            when(addressRepository.findByUserIdAndDefaultAddressTrue(userId))
+                    .thenReturn(Optional.of(defaultAddr));
+
+            // Act
+            AddressResponse response = addressService.getDefaultAddress(userId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(addrId);
+            assertThat(response.label()).isEqualTo("Nhà riêng");
+            assertThat(response.isDefault()).isTrue();
+
+            verify(addressRepository).findByUserIdAndDefaultAddressTrue(userId);
+        }
+
+        @Test
+        @DisplayName("Should throw ADDRESS_NOT_FOUND when user has no default address")
+        void getDefaultAddress_WhenNotFound_ShouldThrowAppException() {
+            // Arrange
+            when(addressRepository.findByUserIdAndDefaultAddressTrue(userId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> addressService.getDefaultAddress(userId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        AppException appEx = (AppException) ex;
+                        assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.ADDRESS_NOT_FOUND);
+                        assertThat(appEx.getMessage()).isEqualTo("Default address not found");
+                    });
+
+            verify(addressRepository).findByUserIdAndDefaultAddressTrue(userId);
         }
     }
 }

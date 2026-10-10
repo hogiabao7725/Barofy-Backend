@@ -11,4 +11,6 @@ public interface AddressService {
     AddressResponse createAddress(UUID userId, AddressCreateRequest request);
 
     List<AddressResponse> getMyAddresses(UUID userId);
+
+    AddressResponse getDefaultAddress(UUID userId);
 }
