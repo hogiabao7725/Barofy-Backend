@@ -1,0 +1,191 @@
+package com.hogiabao7725.barofy.service.impl;
+
+import com.hogiabao7725.barofy.dto.address.request.AddressCreateRequest;
+import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
+import com.hogiabao7725.barofy.entity.Address;
+import com.hogiabao7725.barofy.entity.User;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.mapper.AddressMapper;
+import com.hogiabao7725.barofy.repository.AddressRepository;
+import com.hogiabao7725.barofy.service.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.time.Instant;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class AddressServiceImplTest {
+
+    @Mock
+    private AddressRepository addressRepository;
+
+    @Mock
+    private UserService userService;
+
+    @Spy
+    private AddressMapper addressMapper = Mappers.getMapper(AddressMapper.class);
+
+    @InjectMocks
+    private AddressServiceImpl addressService;
+
+    private UUID userId;
+    private User sampleUser;
+    private AddressCreateRequest defaultRequest;
+
+    @BeforeEach
+    void setUp() {
+        userId = UUID.randomUUID();
+        sampleUser = User.builder()
+                .id(userId)
+                .email("user@example.com")
+                .name("Test User")
+                .build();
+
+        defaultRequest = new AddressCreateRequest(
+                "Nhà riêng",
+                "Hồ Gia Bảo",
+                "+84901234567",
+                "123 Nguyễn Huệ",
+                "Phường Bến Nghé",
+                "Quận 1",
+                "Thành phố Hồ Chí Minh",
+                null,
+                false
+        );
+    }
+
+    @Nested
+    @DisplayName("createAddress()")
+    class CreateAddressTests {
+
+        @Test
+        @DisplayName("Should auto-set default to true when user has 0 addresses")
+        void createAddress_WhenFirstAddress_ShouldAutoSetDefaultTrue() {
+            // Arrange
+            when(addressRepository.countByUserId(userId)).thenReturn(0L);
+            when(userService.getReferenceById(userId)).thenReturn(sampleUser);
+            when(addressRepository.save(any(Address.class))).thenAnswer(invocation -> {
+                Address toSave = invocation.getArgument(0);
+                ReflectionTestUtils.setField(toSave, "id", UUID.randomUUID());
+                ReflectionTestUtils.setField(toSave, "createdAt", Instant.now());
+                ReflectionTestUtils.setField(toSave, "updatedAt", Instant.now());
+                return toSave;
+            });
+
+            // Act
+            AddressResponse response = addressService.createAddress(userId, defaultRequest);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.isDefault()).isTrue();
+            assertThat(response.label()).isEqualTo("Nhà riêng");
+
+            ArgumentCaptor<Address> captor = ArgumentCaptor.forClass(Address.class);
+            verify(addressRepository).save(captor.capture());
+            Address saved = captor.getValue();
+            assertThat(saved.isDefaultAddress()).isTrue();
+            assertThat(saved.getUser()).isEqualTo(sampleUser);
+            verify(addressRepository, never()).resetDefaultAddressByUserId(any());
+        }
+
+        @Test
+        @DisplayName("Should reset existing default when isDefault is requested on new address")
+        void createAddress_WhenNotFirstAndIsDefaultTrue_ShouldResetOldDefaultAndSetDefaultTrue() {
+            // Arrange
+            AddressCreateRequest requestWithDefault = new AddressCreateRequest(
+                    "Văn phòng",
+                    "Hồ Gia Bảo",
+                    "+84901234567",
+                    "456 Lê Lợi",
+                    "Phường Bến Thành",
+                    "Quận 1",
+                    "Thành phố Hồ Chí Minh",
+                    null,
+                    true
+            );
+
+            when(addressRepository.countByUserId(userId)).thenReturn(2L);
+            when(userService.getReferenceById(userId)).thenReturn(sampleUser);
+            when(addressRepository.save(any(Address.class))).thenAnswer(invocation -> {
+                Address toSave = invocation.getArgument(0);
+                ReflectionTestUtils.setField(toSave, "id", UUID.randomUUID());
+                ReflectionTestUtils.setField(toSave, "createdAt", Instant.now());
+                ReflectionTestUtils.setField(toSave, "updatedAt", Instant.now());
+                return toSave;
+            });
+
+            // Act
+            AddressResponse response = addressService.createAddress(userId, requestWithDefault);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.isDefault()).isTrue();
+            verify(addressRepository).resetDefaultAddressByUserId(userId);
+
+            ArgumentCaptor<Address> captor = ArgumentCaptor.forClass(Address.class);
+            verify(addressRepository).save(captor.capture());
+            assertThat(captor.getValue().isDefaultAddress()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should create address as non-default when user already has addresses and isDefault is false")
+        void createAddress_WhenNotFirstAndIsDefaultFalse_ShouldKeepDefaultFalse() {
+            // Arrange
+            when(addressRepository.countByUserId(userId)).thenReturn(1L);
+            when(userService.getReferenceById(userId)).thenReturn(sampleUser);
+            when(addressRepository.save(any(Address.class))).thenAnswer(invocation -> {
+                Address toSave = invocation.getArgument(0);
+                ReflectionTestUtils.setField(toSave, "id", UUID.randomUUID());
+                ReflectionTestUtils.setField(toSave, "createdAt", Instant.now());
+                ReflectionTestUtils.setField(toSave, "updatedAt", Instant.now());
+                return toSave;
+            });
+
+            // Act
+            AddressResponse response = addressService.createAddress(userId, defaultRequest);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.isDefault()).isFalse();
+            verify(addressRepository, never()).resetDefaultAddressByUserId(any());
+
+            ArgumentCaptor<Address> captor = ArgumentCaptor.forClass(Address.class);
+            verify(addressRepository).save(captor.capture());
+            assertThat(captor.getValue().isDefaultAddress()).isFalse();
+        }
+
+        @Test
+        @DisplayName("Should throw ADDRESS_LIMIT_EXCEEDED when user already has 10 addresses")
+        void createAddress_WhenMaxLimitReached_ShouldThrowAppException() {
+            // Arrange
+            when(addressRepository.countByUserId(userId)).thenReturn(10L);
+
+            // Act & Assert
+            assertThatThrownBy(() -> addressService.createAddress(userId, defaultRequest))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.ADDRESS_LIMIT_EXCEEDED));
+
+            verify(addressRepository, never()).save(any());
+        }
+    }
+}

@@ -1,0 +1,50 @@
+package com.hogiabao7725.barofy.service.impl;
+
+import com.hogiabao7725.barofy.dto.address.request.AddressCreateRequest;
+import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
+import com.hogiabao7725.barofy.entity.Address;
+import com.hogiabao7725.barofy.entity.User;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.mapper.AddressMapper;
+import com.hogiabao7725.barofy.repository.AddressRepository;
+import com.hogiabao7725.barofy.service.AddressService;
+import com.hogiabao7725.barofy.service.UserService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+public class AddressServiceImpl implements AddressService {
+
+    private static final int MAX_ADDRESS_LIMIT = 10;
+
+    private final AddressRepository addressRepository;
+    private final UserService userService;
+    private final AddressMapper addressMapper;
+
+    @Override
+    @Transactional
+    public AddressResponse createAddress(UUID userId, AddressCreateRequest request) {
+        long currentCount = addressRepository.countByUserId(userId);
+        if (currentCount >= MAX_ADDRESS_LIMIT) {
+            throw new AppException(ErrorCode.ADDRESS_LIMIT_EXCEEDED);
+        }
+
+        boolean shouldBeDefault = (currentCount == 0) || Boolean.TRUE.equals(request.isDefault());
+        if (shouldBeDefault && currentCount > 0) {
+            addressRepository.resetDefaultAddressByUserId(userId);
+        }
+
+        User user = userService.getReferenceById(userId);
+        Address address = addressMapper.toEntity(request);
+        address.setUser(user);
+        address.setDefaultAddress(shouldBeDefault);
+
+        Address savedAddress = addressRepository.save(address);
+        return addressMapper.toResponse(savedAddress);
+    }
+}

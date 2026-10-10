@@ -49,7 +49,11 @@ public enum ErrorCode {
 
     // === Wishlist ===
     WISHLIST_ITEM_NOT_FOUND("Item not found in wishlist", HttpStatus.NOT_FOUND),
-    PRODUCT_ALREADY_IN_WISHLIST("Product already in wishlist", HttpStatus.CONFLICT);
+    PRODUCT_ALREADY_IN_WISHLIST("Product already in wishlist", HttpStatus.CONFLICT),
+
+    // === Address ===
+    ADDRESS_NOT_FOUND("Address not found", HttpStatus.NOT_FOUND),
+    ADDRESS_LIMIT_EXCEEDED("Maximum 10 addresses allowed per account", HttpStatus.BAD_REQUEST);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;
