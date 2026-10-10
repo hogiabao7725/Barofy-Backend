@@ -1,6 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
-import com.hogiabao7725.barofy.dto.address.request.AddressCreateRequest;
+import com.hogiabao7725.barofy.dto.address.request.AddressRequest;
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.entity.Address;
 import com.hogiabao7725.barofy.entity.User;
@@ -51,7 +51,7 @@ class AddressServiceImplTest {
 
     private UUID userId;
     private User sampleUser;
-    private AddressCreateRequest defaultRequest;
+    private AddressRequest defaultRequest;
 
     @BeforeEach
     void setUp() {
@@ -62,7 +62,7 @@ class AddressServiceImplTest {
                 .name("Test User")
                 .build();
 
-        defaultRequest = new AddressCreateRequest(
+        defaultRequest = new AddressRequest(
                 "Nhà riêng",
                 "Hồ Gia Bảo",
                 "+84901234567",
@@ -113,7 +113,7 @@ class AddressServiceImplTest {
         @DisplayName("Should reset existing default when isDefault is requested on new address")
         void createAddress_WhenNotFirstAndIsDefaultTrue_ShouldResetOldDefaultAndSetDefaultTrue() {
             // Arrange
-            AddressCreateRequest requestWithDefault = new AddressCreateRequest(
+            AddressRequest requestWithDefault = new AddressRequest(
                     "Văn phòng",
                     "Hồ Gia Bảo",
                     "+84901234567",
@@ -386,6 +386,155 @@ class AddressServiceImplTest {
                             .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND));
 
             verify(addressRepository).findByIdAndUserId(addrId, userId);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateAddress()")
+    class UpdateAddressTests {
+
+        private UUID addrId;
+        private Address existingAddress;
+        private AddressRequest updateRequest;
+
+        @BeforeEach
+        void setUpUpdate() {
+            addrId = UUID.randomUUID();
+            existingAddress = Address.builder()
+                    .user(sampleUser)
+                    .label("Nhà riêng")
+                    .fullName("Hồ Gia Bảo")
+                    .phoneNumber("+84901234567")
+                    .streetAddress("123 Nguyễn Huệ")
+                    .ward("Phường Bến Nghé")
+                    .state("Quận 1")
+                    .city("TP.HCM")
+                    .defaultAddress(false)
+                    .build();
+            ReflectionTestUtils.setField(existingAddress, "id", addrId);
+            ReflectionTestUtils.setField(existingAddress, "createdAt", Instant.now());
+            ReflectionTestUtils.setField(existingAddress, "updatedAt", Instant.now());
+
+            updateRequest = new AddressRequest(
+                    "Văn phòng mới",
+                    "Gia Bảo Hồ",
+                    "+84909876543",
+                    "456 Lê Lợi",
+                    "Phường Bến Thành",
+                    "Quận 1",
+                    "TP.HCM",
+                    "70000",
+                    true
+            );
+        }
+
+        @Test
+        @DisplayName("Should throw ADDRESS_NOT_FOUND when address does not exist")
+        void updateAddress_WhenNotFound_ShouldThrowAppException() {
+            // Arrange
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> addressService.updateAddress(userId, addrId, updateRequest))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND));
+
+            verify(addressRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should reset other default and set default to true when isDefault updated to true")
+        void updateAddress_WhenSettingDefaultTrueOnNonDefault_ShouldResetOldDefaultAndSetDefaultTrue() {
+            // Arrange
+            existingAddress.setDefaultAddress(false);
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(existingAddress));
+            when(addressRepository.save(any(Address.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            AddressResponse response = addressService.updateAddress(userId, addrId, updateRequest);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.label()).isEqualTo("Văn phòng mới");
+            assertThat(response.isDefault()).isTrue();
+
+            verify(addressRepository).resetDefaultAddressByUserId(userId);
+
+            ArgumentCaptor<Address> captor = ArgumentCaptor.forClass(Address.class);
+            verify(addressRepository).save(captor.capture());
+            Address saved = captor.getValue();
+            assertThat(saved.isDefaultAddress()).isTrue();
+            assertThat(saved.getLabel()).isEqualTo("Văn phòng mới");
+            assertThat(saved.getFullName()).isEqualTo("Gia Bảo Hồ");
+        }
+
+        @Test
+        @DisplayName("Should keep default true when address is currently default even if request sends isDefault false")
+        void updateAddress_WhenCurrentlyDefaultAndRequestIsDefaultFalse_ShouldKeepDefaultTrue() {
+            // Arrange
+            existingAddress.setDefaultAddress(true);
+            AddressRequest unsetDefaultRequest = new AddressRequest(
+                    "Nhà riêng",
+                    "Hồ Gia Bảo",
+                    "+84901234567",
+                    "123 Nguyễn Huệ",
+                    "Phường Bến Nghé",
+                    "Quận 1",
+                    "TP.HCM",
+                    null,
+                    false
+            );
+
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(existingAddress));
+            when(addressRepository.save(any(Address.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            AddressResponse response = addressService.updateAddress(userId, addrId, unsetDefaultRequest);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.isDefault()).isTrue();
+
+            ArgumentCaptor<Address> captor = ArgumentCaptor.forClass(Address.class);
+            verify(addressRepository).save(captor.capture());
+            assertThat(captor.getValue().isDefaultAddress()).isTrue();
+            verify(addressRepository, never()).resetDefaultAddressByUserId(any());
+        }
+
+        @Test
+        @DisplayName("Should update fields normally when address remains non-default")
+        void updateAddress_WhenNonDefaultRemainsNonDefault_ShouldUpdateFieldsWithoutChangingDefault() {
+            // Arrange
+            existingAddress.setDefaultAddress(false);
+            AddressRequest nonDefaultRequest = new AddressRequest(
+                    "Nhà riêng sửa",
+                    "Hồ Gia Bảo",
+                    "+84901234567",
+                    "123 Nguyễn Huệ",
+                    "Phường Bến Nghé",
+                    "Quận 1",
+                    "TP.HCM",
+                    null,
+                    false
+            );
+
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(existingAddress));
+            when(addressRepository.save(any(Address.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            AddressResponse response = addressService.updateAddress(userId, addrId, nonDefaultRequest);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.label()).isEqualTo("Nhà riêng sửa");
+            assertThat(response.isDefault()).isFalse();
+
+            verify(addressRepository, never()).resetDefaultAddressByUserId(any());
         }
     }
 }

@@ -5,7 +5,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-public record AddressCreateRequest(
+public record AddressRequest(
         @NotBlank(message = "Label must not be blank")
         @Size(max = 50, message = "Label must not exceed 50 characters")
         String label,
@@ -39,7 +39,7 @@ public record AddressCreateRequest(
 
         Boolean isDefault
 ) {
-    public AddressCreateRequest {
+    public AddressRequest {
         label = StringNormalizer.trimToNull(label);
         fullName = StringNormalizer.trimToNull(fullName);
         phoneNumber = StringNormalizer.trimToNull(phoneNumber);

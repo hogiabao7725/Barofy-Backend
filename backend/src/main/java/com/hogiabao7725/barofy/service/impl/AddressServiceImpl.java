@@ -1,6 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
-import com.hogiabao7725.barofy.dto.address.request.AddressCreateRequest;
+import com.hogiabao7725.barofy.dto.address.request.AddressRequest;
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.entity.Address;
 import com.hogiabao7725.barofy.entity.User;
@@ -54,7 +54,7 @@ public class AddressServiceImpl implements AddressService {
 
     @Override
     @Transactional
-    public AddressResponse createAddress(UUID userId, AddressCreateRequest request) {
+    public AddressResponse createAddress(UUID userId, AddressRequest request) {
         long currentCount = addressRepository.countByUserId(userId);
         if (currentCount >= MAX_ADDRESS_LIMIT) {
             throw new AppException(ErrorCode.ADDRESS_LIMIT_EXCEEDED);
@@ -72,5 +72,29 @@ public class AddressServiceImpl implements AddressService {
 
         Address savedAddress = addressRepository.save(address);
         return addressMapper.toResponse(savedAddress);
+    }
+
+    @Override
+    @Transactional
+    public AddressResponse updateAddress(UUID userId, UUID id, AddressRequest request) {
+        Address address = addressRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ADDRESS_NOT_FOUND));
+
+        addressMapper.updateEntityFromRequest(request, address);
+
+        boolean currentIsDefault = address.isDefaultAddress();
+        boolean requestIsDefault = Boolean.TRUE.equals(request.isDefault());
+
+        if (requestIsDefault && !currentIsDefault) {
+            addressRepository.resetDefaultAddressByUserId(userId);
+            address.setDefaultAddress(true);
+        } else if (currentIsDefault) {
+            address.setDefaultAddress(true);
+        } else {
+            address.setDefaultAddress(false);
+        }
+
+        Address updatedAddress = addressRepository.save(address);
+        return addressMapper.toResponse(updatedAddress);
     }
 }
