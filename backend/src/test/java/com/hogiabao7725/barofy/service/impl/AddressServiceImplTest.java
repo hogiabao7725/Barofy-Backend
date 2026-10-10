@@ -23,6 +23,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -186,6 +187,86 @@ class AddressServiceImplTest {
                             .isEqualTo(ErrorCode.ADDRESS_LIMIT_EXCEEDED));
 
             verify(addressRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("getMyAddresses()")
+    class GetMyAddressesTests {
+
+        @Test
+        @DisplayName("Should return list of addresses sorted with default first")
+        void getMyAddresses_WhenAddressesExist_ShouldReturnMappedResponses() {
+            // Arrange
+            Instant now = Instant.now();
+            UUID addr1Id = UUID.randomUUID();
+            UUID addr2Id = UUID.randomUUID();
+
+            Address addr1 = Address.builder()
+                    .user(sampleUser)
+                    .label("Nhà riêng")
+                    .fullName("Hồ Gia Bảo")
+                    .phoneNumber("+84901234567")
+                    .streetAddress("123 Nguyễn Huệ")
+                    .ward("Phường Bến Nghé")
+                    .state("Quận 1")
+                    .city("TP.HCM")
+                    .defaultAddress(true)
+                    .build();
+            ReflectionTestUtils.setField(addr1, "id", addr1Id);
+            ReflectionTestUtils.setField(addr1, "createdAt", now);
+            ReflectionTestUtils.setField(addr1, "updatedAt", now);
+
+            Address addr2 = Address.builder()
+                    .user(sampleUser)
+                    .label("Văn phòng")
+                    .fullName("Hồ Gia Bảo")
+                    .phoneNumber("+84909876543")
+                    .streetAddress("456 Lê Lợi")
+                    .ward("Phường Bến Thành")
+                    .state("Quận 1")
+                    .city("TP.HCM")
+                    .defaultAddress(false)
+                    .build();
+            ReflectionTestUtils.setField(addr2, "id", addr2Id);
+            ReflectionTestUtils.setField(addr2, "createdAt", now.minusSeconds(3600));
+            ReflectionTestUtils.setField(addr2, "updatedAt", now.minusSeconds(3600));
+
+            when(addressRepository.findByUserIdOrderByDefaultAddressDescCreatedAtDesc(userId))
+                    .thenReturn(List.of(addr1, addr2));
+
+            // Act
+            List<AddressResponse> result = addressService.getMyAddresses(userId);
+
+            // Assert
+            assertThat(result).hasSize(2);
+
+            AddressResponse first = result.get(0);
+            assertThat(first.id()).isEqualTo(addr1Id);
+            assertThat(first.label()).isEqualTo("Nhà riêng");
+            assertThat(first.isDefault()).isTrue();
+
+            AddressResponse second = result.get(1);
+            assertThat(second.id()).isEqualTo(addr2Id);
+            assertThat(second.label()).isEqualTo("Văn phòng");
+            assertThat(second.isDefault()).isFalse();
+
+            verify(addressRepository).findByUserIdOrderByDefaultAddressDescCreatedAtDesc(userId);
+        }
+
+        @Test
+        @DisplayName("Should return empty list when user has no addresses")
+        void getMyAddresses_WhenNoAddresses_ShouldReturnEmptyList() {
+            // Arrange
+            when(addressRepository.findByUserIdOrderByDefaultAddressDescCreatedAtDesc(userId))
+                    .thenReturn(List.of());
+
+            // Act
+            List<AddressResponse> result = addressService.getMyAddresses(userId);
+
+            // Assert
+            assertThat(result).isEmpty();
+            verify(addressRepository).findByUserIdOrderByDefaultAddressDescCreatedAtDesc(userId);
         }
     }
 }

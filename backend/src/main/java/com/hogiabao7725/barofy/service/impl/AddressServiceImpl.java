@@ -14,6 +14,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -25,6 +26,15 @@ public class AddressServiceImpl implements AddressService {
     private final AddressRepository addressRepository;
     private final UserService userService;
     private final AddressMapper addressMapper;
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AddressResponse> getMyAddresses(UUID userId) {
+        return addressRepository.findByUserIdOrderByDefaultAddressDescCreatedAtDesc(userId)
+                .stream()
+                .map(addressMapper::toResponse)
+                .toList();
+    }
 
     @Override
     @Transactional
