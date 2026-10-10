@@ -114,4 +114,23 @@ public class AddressServiceImpl implements AddressService {
         Address updatedAddress = addressRepository.save(address);
         return addressMapper.toResponse(updatedAddress);
     }
+
+    @Override
+    @Transactional
+    public void deleteAddress(UUID userId, UUID id) {
+        Address address = addressRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ADDRESS_NOT_FOUND));
+
+        boolean wasDefault = address.isDefaultAddress();
+        addressRepository.delete(address);
+        addressRepository.flush();
+
+        if (wasDefault) {
+            addressRepository.findFirstByUserIdOrderByCreatedAtDesc(userId)
+                    .ifPresent(nextDefault -> {
+                        nextDefault.setDefaultAddress(true);
+                        addressRepository.save(nextDefault);
+                    });
+        }
+    }
 }

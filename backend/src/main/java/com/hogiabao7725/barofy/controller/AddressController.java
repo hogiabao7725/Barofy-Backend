@@ -11,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -86,5 +87,15 @@ public class AddressController {
         UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
         AddressResponse response = addressService.setDefaultAddress(principal.id(), addressId);
         return ApiResponse.success("Address set as default successfully", response);
+    }
+
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> deleteAddress(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String id
+    ) {
+        UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
+        addressService.deleteAddress(principal.id(), addressId);
+        return ApiResponse.success("Address deleted successfully");
     }
 }

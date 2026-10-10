@@ -623,4 +623,112 @@ class AddressServiceImplTest {
             assertThat(captor.getValue().isDefaultAddress()).isTrue();
         }
     }
+
+    @Nested
+    @DisplayName("deleteAddress()")
+    class DeleteAddressTests {
+
+        private UUID addrId;
+        private Address sampleAddress;
+
+        @BeforeEach
+        void setUpDelete() {
+            addrId = UUID.randomUUID();
+            sampleAddress = Address.builder()
+                    .user(sampleUser)
+                    .label("Văn phòng")
+                    .fullName("Hồ Gia Bảo")
+                    .phoneNumber("+84909876543")
+                    .streetAddress("456 Lê Lợi")
+                    .ward("Phường Bến Thành")
+                    .state("Quận 1")
+                    .city("TP.HCM")
+                    .defaultAddress(false)
+                    .build();
+            ReflectionTestUtils.setField(sampleAddress, "id", addrId);
+        }
+
+        @Test
+        @DisplayName("Should throw ADDRESS_NOT_FOUND when address does not exist")
+        void deleteAddress_WhenNotFound_ShouldThrowAppException() {
+            // Arrange
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> addressService.deleteAddress(userId, addrId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND));
+
+            verify(addressRepository, never()).delete(any());
+        }
+
+        @Test
+        @DisplayName("Should delete directly without promoting another when address is not default")
+        void deleteAddress_WhenNotDefault_ShouldDeleteDirectlyWithoutPromoting() {
+            // Arrange
+            sampleAddress.setDefaultAddress(false);
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(sampleAddress));
+
+            // Act
+            addressService.deleteAddress(userId, addrId);
+
+            // Assert
+            verify(addressRepository).delete(sampleAddress);
+            verify(addressRepository).flush();
+            verify(addressRepository, never()).findFirstByUserIdOrderByCreatedAtDesc(any());
+        }
+
+        @Test
+        @DisplayName("Should promote another address when deleted address was default and other address exists")
+        void deleteAddress_WhenDefaultAndOtherAddressExists_ShouldPromoteOtherAddress() {
+            // Arrange
+            sampleAddress.setDefaultAddress(true);
+            Address nextAddress = Address.builder()
+                    .user(sampleUser)
+                    .label("Nhà riêng")
+                    .defaultAddress(false)
+                    .build();
+            ReflectionTestUtils.setField(nextAddress, "id", UUID.randomUUID());
+
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(sampleAddress));
+            when(addressRepository.findFirstByUserIdOrderByCreatedAtDesc(userId))
+                    .thenReturn(Optional.of(nextAddress));
+
+            // Act
+            addressService.deleteAddress(userId, addrId);
+
+            // Assert
+            verify(addressRepository).delete(sampleAddress);
+            verify(addressRepository).flush();
+            verify(addressRepository).findFirstByUserIdOrderByCreatedAtDesc(userId);
+
+            ArgumentCaptor<Address> captor = ArgumentCaptor.forClass(Address.class);
+            verify(addressRepository).save(captor.capture());
+            assertThat(captor.getValue().isDefaultAddress()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should delete cleanly when deleted address was default and no other address exists")
+        void deleteAddress_WhenDefaultAndNoOtherAddress_ShouldDeleteWithoutPromoting() {
+            // Arrange
+            sampleAddress.setDefaultAddress(true);
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(sampleAddress));
+            when(addressRepository.findFirstByUserIdOrderByCreatedAtDesc(userId))
+                    .thenReturn(Optional.empty());
+
+            // Act
+            addressService.deleteAddress(userId, addrId);
+
+            // Assert
+            verify(addressRepository).delete(sampleAddress);
+            verify(addressRepository).flush();
+            verify(addressRepository).findFirstByUserIdOrderByCreatedAtDesc(userId);
+            verify(addressRepository, never()).save(any());
+        }
+    }
 }
