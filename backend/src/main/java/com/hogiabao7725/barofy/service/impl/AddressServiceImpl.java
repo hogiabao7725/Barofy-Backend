@@ -45,6 +45,14 @@ public class AddressServiceImpl implements AddressService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AddressResponse getAddressById(UUID userId, UUID id) {
+        Address address = addressRepository.findByIdAndUserId(id, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ADDRESS_NOT_FOUND));
+        return addressMapper.toResponse(address);
+    }
+
+    @Override
     @Transactional
     public AddressResponse createAddress(UUID userId, AddressCreateRequest request) {
         long currentCount = addressRepository.countByUserId(userId);

@@ -20,6 +20,8 @@ public interface AddressRepository extends JpaRepository<Address, UUID> {
 
     Optional<Address> findByUserIdAndDefaultAddressTrue(UUID userId);
 
+    Optional<Address> findByIdAndUserId(UUID id, UUID userId);
+
     @Modifying(clearAutomatically = true)
     @Query("UPDATE Address a SET a.defaultAddress = false WHERE a.user.id = :userId AND a.defaultAddress = true")
     void resetDefaultAddressByUserId(@Param("userId") UUID userId);

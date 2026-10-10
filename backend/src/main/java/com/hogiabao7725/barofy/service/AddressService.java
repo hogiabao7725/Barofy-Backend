@@ -13,4 +13,6 @@ public interface AddressService {
     List<AddressResponse> getMyAddresses(UUID userId);
 
     AddressResponse getDefaultAddress(UUID userId);
+
+    AddressResponse getAddressById(UUID userId, UUID id);
 }

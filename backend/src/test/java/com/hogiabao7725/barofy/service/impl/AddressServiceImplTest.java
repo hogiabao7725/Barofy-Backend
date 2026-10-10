@@ -330,4 +330,62 @@ class AddressServiceImplTest {
             verify(addressRepository).findByUserIdAndDefaultAddressTrue(userId);
         }
     }
+
+    @Nested
+    @DisplayName("getAddressById()")
+    class GetAddressByIdTests {
+
+        @Test
+        @DisplayName("Should return address response when address exists and belongs to user")
+        void getAddressById_WhenExistsAndBelongsToUser_ShouldReturnResponse() {
+            // Arrange
+            Instant now = Instant.now();
+            UUID addrId = UUID.randomUUID();
+            Address addr = Address.builder()
+                    .user(sampleUser)
+                    .label("Văn phòng")
+                    .fullName("Hồ Gia Bảo")
+                    .phoneNumber("+84909876543")
+                    .streetAddress("456 Lê Lợi")
+                    .ward("Phường Bến Thành")
+                    .state("Quận 1")
+                    .city("TP.HCM")
+                    .defaultAddress(false)
+                    .build();
+            ReflectionTestUtils.setField(addr, "id", addrId);
+            ReflectionTestUtils.setField(addr, "createdAt", now);
+            ReflectionTestUtils.setField(addr, "updatedAt", now);
+
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.of(addr));
+
+            // Act
+            AddressResponse response = addressService.getAddressById(userId, addrId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(addrId);
+            assertThat(response.label()).isEqualTo("Văn phòng");
+            assertThat(response.isDefault()).isFalse();
+
+            verify(addressRepository).findByIdAndUserId(addrId, userId);
+        }
+
+        @Test
+        @DisplayName("Should throw ADDRESS_NOT_FOUND when address does not exist or belongs to another user")
+        void getAddressById_WhenNotFound_ShouldThrowAppException() {
+            // Arrange
+            UUID addrId = UUID.randomUUID();
+            when(addressRepository.findByIdAndUserId(addrId, userId))
+                    .thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> addressService.getAddressById(userId, addrId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND));
+
+            verify(addressRepository).findByIdAndUserId(addrId, userId);
+        }
+    }
 }
