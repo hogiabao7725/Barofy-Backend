@@ -29,5 +29,7 @@ public interface ProductService {
 
     // Internal
     Product getActiveEntityById(UUID id);
+
+    void deductStock(UUID productId, int quantity);
 }
 

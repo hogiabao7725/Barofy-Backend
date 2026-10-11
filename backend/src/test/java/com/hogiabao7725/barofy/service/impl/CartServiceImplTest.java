@@ -29,6 +29,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -568,6 +569,75 @@ class CartServiceImplTest {
                             .isEqualTo(ErrorCode.CART_NOT_FOUND));
 
             verify(cartItemRepository, never()).deleteAllByCartId(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("getCartItemsForCheckout")
+    class GetCartItemsForCheckoutTests {
+
+        @Test
+        @DisplayName("Should return selected cart items successfully")
+        void getCartItemsForCheckout_WhenValid_ShouldReturnSelectedItems() {
+            // Arrange
+            Cart cart = Cart.builder().id(cartId).user(sampleUser).build();
+            UUID item1Id = UUID.randomUUID();
+            CartItem item1 = CartItem.builder().id(item1Id).cart(cart).product(sampleProduct).quantity(1).build();
+
+            when(cartItemRepository.findAllSelectedForCheckout(userId, Set.of(item1Id)))
+                    .thenReturn(List.of(item1));
+
+            // Act
+            List<CartItem> result = cartService.getCartItemsForCheckout(userId, List.of(item1Id));
+
+            // Assert
+            assertThat(result).hasSize(1);
+            assertThat(result.get(0).getId()).isEqualTo(item1Id);
+        }
+
+        @Test
+        @DisplayName("Should throw CART_EMPTY when cartItemIds is null or empty")
+        void getCartItemsForCheckout_WhenCartItemIdsEmpty_ShouldThrowAppException() {
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.getCartItemsForCheckout(userId, List.of()))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CART_EMPTY));
+        }
+
+        @Test
+        @DisplayName("Should throw CART_ITEM_NOT_FOUND when requested item is not found or size mismatch")
+        void getCartItemsForCheckout_WhenItemNotInCart_ShouldThrowAppException() {
+            // Arrange
+            UUID existingId = UUID.randomUUID();
+            UUID missingId = UUID.randomUUID();
+            Cart cart = Cart.builder().id(cartId).user(sampleUser).build();
+            CartItem item1 = CartItem.builder().id(existingId).cart(cart).product(sampleProduct).quantity(1).build();
+
+            when(cartItemRepository.findAllSelectedForCheckout(userId, Set.of(existingId, missingId)))
+                    .thenReturn(List.of(item1));
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.getCartItemsForCheckout(userId, List.of(existingId, missingId)))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
+        }
+    }
+
+    @Nested
+    @DisplayName("removePurchasedItems")
+    class RemovePurchasedItemsTests {
+
+        @Test
+        @DisplayName("Should delete selected items by IDs and user ID")
+        void removePurchasedItems_ShouldCallRepository() {
+            // Arrange
+            List<UUID> itemIds = List.of(UUID.randomUUID());
+
+            // Act
+            cartService.removePurchasedItems(userId, itemIds);
+
+            // Assert
+            verify(cartItemRepository).deleteAllByIdInAndUserId(itemIds, userId);
         }
     }
 }

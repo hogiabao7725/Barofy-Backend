@@ -53,7 +53,11 @@ public enum ErrorCode {
 
     // === Address ===
     ADDRESS_NOT_FOUND("Address not found", HttpStatus.NOT_FOUND),
-    ADDRESS_LIMIT_EXCEEDED("Maximum 10 addresses allowed per account", HttpStatus.BAD_REQUEST);
+    ADDRESS_LIMIT_EXCEEDED("Maximum 10 addresses allowed per account", HttpStatus.BAD_REQUEST),
+
+    // === Order ===
+    CART_EMPTY("Cannot place order with an empty cart", HttpStatus.BAD_REQUEST),
+    PRODUCT_NOT_AVAILABLE("Product is not available for purchase", HttpStatus.BAD_REQUEST);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

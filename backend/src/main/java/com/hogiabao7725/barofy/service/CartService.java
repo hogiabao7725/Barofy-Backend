@@ -3,8 +3,10 @@ package com.hogiabao7725.barofy.service;
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
+import com.hogiabao7725.barofy.entity.CartItem;
 import com.hogiabao7725.barofy.entity.User;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface CartService {
@@ -22,4 +24,8 @@ public interface CartService {
 
     // Internals
     void createCart(User user);
+
+    List<CartItem> getCartItemsForCheckout(UUID userId, List<UUID> cartItemIds);
+
+    void removePurchasedItems(UUID userId, List<UUID> cartItemIds);
 }

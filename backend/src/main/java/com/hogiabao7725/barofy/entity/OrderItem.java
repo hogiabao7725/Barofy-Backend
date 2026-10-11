@@ -62,4 +62,16 @@ public class OrderItem {
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+
+    public static OrderItem createSnapshot(Order order, Product product, int quantity, BigDecimal subtotal) {
+        return OrderItem.builder()
+                .order(order)
+                .product(product)
+                .productName(product.getName())
+                .price(product.getPrice())
+                .quantity(quantity)
+                .subtotal(subtotal)
+                .productImage(product.getThumbnailKey())
+                .build();
+    }
 }

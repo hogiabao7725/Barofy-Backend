@@ -1,0 +1,48 @@
+package com.hogiabao7725.barofy.mapper;
+
+import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
+import com.hogiabao7725.barofy.entity.Order;
+import com.hogiabao7725.barofy.entity.OrderItem;
+import org.mapstruct.BeanMapping;
+import org.mapstruct.Mapper;
+import org.mapstruct.Mapping;
+import org.mapstruct.MappingTarget;
+
+import java.util.List;
+
+@Mapper(componentModel = "spring")
+public interface OrderMapper {
+
+    @Mapping(target = "fullName", source = "shippingFullName")
+    @Mapping(target = "phoneNumber", source = "shippingPhoneNumber")
+    @Mapping(target = "streetAddress", source = "shippingStreetAddress")
+    @Mapping(target = "ward", source = "shippingWard")
+    @Mapping(target = "state", source = "shippingState")
+    @Mapping(target = "city", source = "shippingCity")
+    @Mapping(target = "zipCode", source = "shippingZipCode")
+    OrderShippingAddressResponse toShippingAddressResponse(Order order);
+
+    @BeanMapping(ignoreByDefault = true)
+    @Mapping(target = "shippingFullName", source = "fullName")
+    @Mapping(target = "shippingPhoneNumber", source = "phoneNumber")
+    @Mapping(target = "shippingStreetAddress", source = "streetAddress")
+    @Mapping(target = "shippingWard", source = "ward")
+    @Mapping(target = "shippingState", source = "state")
+    @Mapping(target = "shippingCity", source = "city")
+    @Mapping(target = "shippingZipCode", source = "zipCode")
+    void copyShippingAddress(@MappingTarget Order order, AddressResponse address);
+
+    @Mapping(target = "productId", source = "item.product.id")
+    @Mapping(target = "productImage", source = "imageUrl")
+    OrderItemResponse toItemResponse(OrderItem item, String imageUrl);
+
+    OrderDetailResponse toDetailResponse(
+            Order order,
+            OrderShippingAddressResponse shippingAddress,
+            List<OrderItemResponse> items,
+            boolean hasReviewed
+    );
+}

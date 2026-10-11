@@ -1,0 +1,170 @@
+package com.hogiabao7725.barofy.service.impl;
+
+import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
+import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
+import com.hogiabao7725.barofy.entity.CartItem;
+import com.hogiabao7725.barofy.entity.Order;
+import com.hogiabao7725.barofy.entity.OrderItem;
+import com.hogiabao7725.barofy.entity.Product;
+import com.hogiabao7725.barofy.entity.User;
+import com.hogiabao7725.barofy.enums.OrderStatus;
+import com.hogiabao7725.barofy.enums.PaymentMethod;
+import com.hogiabao7725.barofy.enums.PaymentStatus;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.mapper.OrderMapper;
+import com.hogiabao7725.barofy.repository.OrderItemRepository;
+import com.hogiabao7725.barofy.repository.OrderRepository;
+import com.hogiabao7725.barofy.service.AddressService;
+import com.hogiabao7725.barofy.service.CartService;
+import com.hogiabao7725.barofy.service.ObjectStorageService;
+import com.hogiabao7725.barofy.service.OrderService;
+import com.hogiabao7725.barofy.service.ProductService;
+import com.hogiabao7725.barofy.service.UserService;
+import com.hogiabao7725.barofy.util.IdParser;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
+import java.util.List;
+import java.util.UUID;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class OrderServiceImpl implements OrderService {
+
+    private static final BigDecimal STANDARD_SHIPPING_FEE = new BigDecimal("30000");
+    private static final BigDecimal TAX_RATE = new BigDecimal("0.08");
+
+    private final OrderRepository orderRepository;
+    private final OrderItemRepository orderItemRepository;
+    private final AddressService addressService;
+    private final CartService cartService;
+    private final ProductService productService;
+    private final UserService userService;
+    private final ObjectStorageService objectStorageService;
+    private final OrderMapper orderMapper;
+
+    @Override
+    @Transactional
+    public OrderDetailResponse createOrder(UUID userId, CreateOrderRequest request) {
+        // 1. Parse and validate input identifiers
+        UUID addressId = IdParser.parseUuid(request.addressId(), ErrorCode.ADDRESS_NOT_FOUND);
+        List<UUID> cartItemUuids = request.cartItemIds().stream()
+                .map(id -> IdParser.parseUuid(id, ErrorCode.CART_ITEM_NOT_FOUND))
+                .toList();
+
+        // 2. Fetch checkout items and shipping address
+        List<CartItem> cartItems = cartService.getCartItemsForCheckout(userId, cartItemUuids);
+        AddressResponse address = addressService.getAddressById(userId, addressId);
+
+        // 3. Sort items by product ID
+        List<CartItem> sortedItems = sortCartItemsByProductId(cartItems);
+
+        // 4. Validate and reduce stock, then calculate subtotal
+        BigDecimal subtotal = processStockDeductionAndComputeSubtotal(sortedItems);
+
+        // 5. Persist order with immutable address snapshot
+        Order savedOrder = persistOrder(userId, request.paymentMethod(), subtotal, address);
+
+        // 6. Persist item snapshots and clear cart
+        List<OrderItem> savedItems = persistOrderItems(savedOrder, sortedItems);
+        cartService.removePurchasedItems(userId, cartItemUuids);
+
+        // 7. Map and return response
+        List<OrderItemResponse> itemResponses = mapToOrderItemResponses(savedItems);
+        OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(savedOrder);
+        return orderMapper.toDetailResponse(savedOrder, addressResponse, itemResponses, false);
+    }
+
+    // Sorts cart items in ascending order by product ID to enforce global lock ordering
+    private List<CartItem> sortCartItemsByProductId(List<CartItem> cartItems) {
+        return cartItems.stream()
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .toList();
+    }
+
+    // Validates stock, deducts inventory atomically, and calculates subtotal.
+    private BigDecimal processStockDeductionAndComputeSubtotal(List<CartItem> items) {
+        BigDecimal subtotal = BigDecimal.ZERO;
+        for (CartItem item : items) {
+            Product product = item.getProduct();
+            if (!product.isActive() || (product.getCategory() != null && !product.getCategory().isActive())) {
+                throw new AppException(ErrorCode.PRODUCT_NOT_AVAILABLE);
+            }
+
+            productService.deductStock(product.getId(), item.getQuantity());
+
+            BigDecimal itemSubtotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+            subtotal = subtotal.add(itemSubtotal);
+        }
+        return subtotal;
+    }
+
+    // Calculates tax, shipping, and persists the parent Order entity
+    private Order persistOrder(UUID userId, PaymentMethod paymentMethod, BigDecimal subtotal, AddressResponse address) {
+        BigDecimal shippingFee = STANDARD_SHIPPING_FEE;
+        BigDecimal taxAmount = subtotal.multiply(TAX_RATE).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal totalAmount = subtotal.add(shippingFee).add(taxAmount);
+
+        User user = userService.getReferenceById(userId);
+        Instant now = Instant.now();
+
+        Order order = Order.builder()
+                .user(user)
+                .orderNumber(generateOrderNumber())
+                .status(OrderStatus.CONFIRMED)
+                .paymentMethod(paymentMethod)
+                .paymentStatus(PaymentStatus.PAID)
+                .subtotalAmount(subtotal)
+                .shippingFee(shippingFee)
+                .taxAmount(taxAmount)
+                .totalAmount(totalAmount)
+                .confirmedAt(now)
+                .build();
+
+        orderMapper.copyShippingAddress(order, address);
+        log.info("Order ID before save: {}", order.getId());
+        return orderRepository.save(order);
+    }
+
+    // Creates and batch-saves immutable order item snapshots
+    private List<OrderItem> persistOrderItems(Order savedOrder, List<CartItem> items) {
+        List<OrderItem> orderItems = items.stream()
+                .map(item -> {
+                    Product product = item.getProduct();
+                    BigDecimal itemSubtotal = product.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()));
+                    return OrderItem.createSnapshot(savedOrder, product, item.getQuantity(), itemSubtotal);
+                })
+                .toList();
+
+        return orderItemRepository.saveAll(orderItems);
+    }
+
+    // Maps persisted OrderItems to response DTOs including resolved public image URLs.
+    private List<OrderItemResponse> mapToOrderItemResponses(List<OrderItem> savedItems) {
+        return savedItems.stream()
+                .map(item -> {
+                    String imageUrl = objectStorageService.getPublicUrl(item.getProductImage());
+                    return orderMapper.toItemResponse(item, imageUrl);
+                })
+                .toList();
+    }
+
+    private String generateOrderNumber() {
+        String datePart = LocalDate.now().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
+        String randomPart = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+        return "ORD-" + datePart + "-" + randomPart;
+    }
+}

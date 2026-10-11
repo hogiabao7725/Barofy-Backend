@@ -906,4 +906,37 @@ class ProductServiceImplTest {
             verifyNoInteractions(productMapper);
         }
     }
+
+    @Nested
+    @DisplayName("deductStock")
+    class DeductStockTests {
+
+        @Test
+        @DisplayName("Should successfully deduct stock when stock is sufficient")
+        void deductStock_WhenSufficientStock_ShouldSucceed() {
+            UUID productId = UUID.randomUUID();
+            int quantity = 2;
+
+            when(productRepository.deductStock(productId, quantity)).thenReturn(1);
+
+            productService.deductStock(productId, quantity);
+
+            verify(productRepository, times(1)).deductStock(productId, quantity);
+        }
+
+        @Test
+        @DisplayName("Should throw INSUFFICIENT_STOCK when deductStock returns 0")
+        void deductStock_WhenInsufficientStock_ShouldThrowAppException() {
+            UUID productId = UUID.randomUUID();
+            int quantity = 5;
+
+            when(productRepository.deductStock(productId, quantity)).thenReturn(0);
+
+            assertThatThrownBy(() -> productService.deductStock(productId, quantity))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_STOCK));
+
+            verify(productRepository, times(1)).deductStock(productId, quantity);
+        }
+    }
 }
