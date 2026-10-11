@@ -4,6 +4,7 @@ import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.entity.OrderItem;
 import org.mapstruct.BeanMapping;
@@ -43,6 +44,25 @@ public interface OrderMapper {
             Order order,
             OrderShippingAddressResponse shippingAddress,
             List<OrderItemResponse> items,
+            boolean hasReviewed
+    );
+
+    @Mapping(target = "id", source = "order.id")
+    @Mapping(target = "orderNumber", source = "order.orderNumber")
+    @Mapping(target = "status", source = "order.status")
+    @Mapping(target = "paymentMethod", source = "order.paymentMethod")
+    @Mapping(target = "paymentStatus", source = "order.paymentStatus")
+    @Mapping(target = "totalAmount", source = "order.totalAmount")
+    @Mapping(target = "createdAt", source = "order.createdAt")
+    @Mapping(target = "totalItems", source = "totalItems")
+    @Mapping(target = "firstItemImage", source = "firstItemImage")
+    @Mapping(target = "firstItemName", source = "firstItemName")
+    @Mapping(target = "hasReviewed", source = "hasReviewed")
+    OrderSummaryResponse toSummaryResponse(
+            Order order,
+            int totalItems,
+            String firstItemImage,
+            String firstItemName,
             boolean hasReviewed
     );
 }

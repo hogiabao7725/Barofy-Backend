@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.CartItem;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Order;
@@ -404,6 +405,113 @@ class OrderServiceImplTest {
                     .isEqualTo(ErrorCode.INSUFFICIENT_STOCK);
 
             verify(orderRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("Get My Orders Tests")
+    class GetMyOrders {
+
+        @Test
+        @DisplayName("Should return empty list when user has no orders")
+        void shouldReturnEmptyList_whenUserHasNoOrders() {
+            // Arrange
+            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
+
+            // Act
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+
+            // Assert
+            assertThat(result).isEmpty();
+            verify(orderItemRepository, never()).findByOrderIdInOrderByCreatedAtAsc(anyList());
+        }
+
+        @Test
+        @DisplayName("Should return order summaries successfully with batch items and thumbnail URLs")
+        void shouldReturnOrderSummariesSuccessfully() {
+            // Arrange
+            UUID order1Id = UUID.randomUUID();
+            UUID order2Id = UUID.randomUUID();
+
+            Order order1 = Order.builder()
+                    .id(order1Id)
+                    .orderNumber("ORD-20261012-111111")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .totalAmount(new BigDecimal("5000000"))
+                    .build();
+
+            Order order2 = Order.builder()
+                    .id(order2Id)
+                    .orderNumber("ORD-20261012-222222")
+                    .status(OrderStatus.DELIVERED)
+                    .paymentMethod(PaymentMethod.COD)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .totalAmount(new BigDecimal("1500000"))
+                    .build();
+
+            OrderItem item1 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order1)
+                    .productName("Wireless Headphones")
+                    .productImage("products/headphones.jpg")
+                    .quantity(2)
+                    .build();
+
+            OrderItem item2 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order1)
+                    .productName("Protective Case")
+                    .productImage("products/case.jpg")
+                    .quantity(1)
+                    .build();
+
+            OrderItem item3 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order2)
+                    .productName("Wireless Mouse")
+                    .productImage("products/mouse.jpg")
+                    .quantity(1)
+                    .build();
+
+            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(order1, order2));
+            when(orderItemRepository.findByOrderIdInOrderByCreatedAtAsc(List.of(order1Id, order2Id)))
+                    .thenReturn(List.of(item1, item2, item3));
+            when(objectStorageService.getPublicUrl("products/headphones.jpg"))
+                    .thenReturn("https://cdn.example.com/products/headphones.jpg");
+            when(objectStorageService.getPublicUrl("products/mouse.jpg"))
+                    .thenReturn("https://cdn.example.com/products/mouse.jpg");
+
+            // Act
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+
+            // Assert
+            assertThat(result).hasSize(2);
+
+            OrderSummaryResponse summary1 = result.get(0);
+            assertThat(summary1.id()).isEqualTo(order1Id);
+            assertThat(summary1.orderNumber()).isEqualTo("ORD-20261012-111111");
+            assertThat(summary1.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(summary1.paymentMethod()).isEqualTo(PaymentMethod.STRIPE);
+            assertThat(summary1.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(summary1.totalAmount()).isEqualByComparingTo("5000000");
+            assertThat(summary1.totalItems()).isEqualTo(3); // 2 + 1
+            assertThat(summary1.firstItemName()).isEqualTo("Wireless Headphones");
+            assertThat(summary1.firstItemImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
+            assertThat(summary1.hasReviewed()).isFalse();
+
+            OrderSummaryResponse summary2 = result.get(1);
+            assertThat(summary2.id()).isEqualTo(order2Id);
+            assertThat(summary2.orderNumber()).isEqualTo("ORD-20261012-222222");
+            assertThat(summary2.status()).isEqualTo(OrderStatus.DELIVERED);
+            assertThat(summary2.paymentMethod()).isEqualTo(PaymentMethod.COD);
+            assertThat(summary2.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(summary2.totalAmount()).isEqualByComparingTo("1500000");
+            assertThat(summary2.totalItems()).isEqualTo(1);
+            assertThat(summary2.firstItemName()).isEqualTo("Wireless Mouse");
+            assertThat(summary2.firstItemImage()).isEqualTo("https://cdn.example.com/products/mouse.jpg");
+            assertThat(summary2.hasReviewed()).isFalse();
         }
     }
 }

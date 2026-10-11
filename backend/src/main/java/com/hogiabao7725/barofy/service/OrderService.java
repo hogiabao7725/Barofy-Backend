@@ -2,10 +2,14 @@ package com.hogiabao7725.barofy.service;
 
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 
+import java.util.List;
 import java.util.UUID;
 
 public interface OrderService {
 
     OrderDetailResponse createOrder(UUID userId, CreateOrderRequest request);
+
+    List<OrderSummaryResponse> getMyOrders(UUID userId);
 }

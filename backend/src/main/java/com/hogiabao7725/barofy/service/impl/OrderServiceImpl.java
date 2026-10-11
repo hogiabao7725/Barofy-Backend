@@ -5,6 +5,7 @@ import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.CartItem;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.entity.OrderItem;
@@ -37,7 +38,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -86,6 +89,49 @@ public class OrderServiceImpl implements OrderService {
         List<OrderItemResponse> itemResponses = mapToOrderItemResponses(savedItems);
         OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(savedOrder);
         return orderMapper.toDetailResponse(savedOrder, addressResponse, itemResponses, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderSummaryResponse> getMyOrders(UUID userId) {
+        List<Order> orders = orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> orderIds = orders.stream().map(Order::getId).toList();
+        List<OrderItem> allItems = orderItemRepository.findByOrderIdInOrderByCreatedAtAsc(orderIds);
+
+        Map<UUID, List<OrderItem>> itemsByOrderId = allItems.stream()
+                .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
+
+        return orders.stream()
+                .map(order -> buildSummaryResponse(order, itemsByOrderId.get(order.getId())))
+                .toList();
+    }
+
+    private OrderSummaryResponse buildSummaryResponse(Order order, List<OrderItem> items) {
+        if (items == null || items.isEmpty()) {
+            return orderMapper.toSummaryResponse(order, 0, null, null, false);
+        }
+
+        int totalItems = 0;
+        for (OrderItem item : items) {
+            totalItems += item.getQuantity();
+        }
+
+        OrderItem firstItem = items.getFirst();
+        String firstItemImage = firstItem.getProductImage() != null
+                ? objectStorageService.getPublicUrl(firstItem.getProductImage())
+                : null;
+
+        return orderMapper.toSummaryResponse(
+                order,
+                totalItems,
+                firstItemImage,
+                firstItem.getProductName(),
+                false
+        );
     }
 
     // Sorts cart items in ascending order by product ID to enforce global lock ordering
