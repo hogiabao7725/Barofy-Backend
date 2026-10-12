@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.mapper;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
+import com.hogiabao7725.barofy.dto.order.response.AdminOrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
@@ -89,4 +90,12 @@ public interface OrderMapper {
     );
 
     OrderCustomerResponse toCustomerResponse(User user);
+
+    @Mapping(target = "id", source = "order.id")
+    AdminOrderDetailResponse toAdminDetailResponse(
+            Order order,
+            OrderCustomerResponse customer,
+            OrderShippingAddressResponse shippingAddress,
+            List<OrderItemResponse> items
+    );
 }

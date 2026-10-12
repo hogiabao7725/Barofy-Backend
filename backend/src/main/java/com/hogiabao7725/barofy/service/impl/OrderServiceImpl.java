@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.response.AdminOrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderCustomerResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
@@ -217,6 +218,21 @@ public class OrderServiceImpl implements OrderService {
             OrderCustomerResponse customer = orderMapper.toCustomerResponse(order.getUser());
             return orderMapper.toAdminSummaryResponse(order, customer, totalItems, firstItemName, firstItemImage);
         }).toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AdminOrderDetailResponse getOrderDetailForAdmin(String id) {
+        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
+        Order order = orderRepository.findWithUserById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
+        List<OrderItemResponse> itemResponses = mapToOrderItemResponses(items);
+        OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(order);
+        OrderCustomerResponse customer = orderMapper.toCustomerResponse(order.getUser());
+
+        return orderMapper.toAdminDetailResponse(order, customer, addressResponse, itemResponses);
     }
 
     // Sorts cart items in ascending order by product ID to enforce global lock ordering

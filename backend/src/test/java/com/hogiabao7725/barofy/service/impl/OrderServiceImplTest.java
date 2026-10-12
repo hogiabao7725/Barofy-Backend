@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.response.AdminOrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
@@ -902,6 +903,134 @@ class OrderServiceImplTest {
             assertThat(summary2.totalItems()).isEqualTo(1);
             assertThat(summary2.firstItemName()).isEqualTo("Wireless Mouse");
             assertThat(summary2.firstItemImage()).isEqualTo("https://cdn.example.com/products/mouse.jpg");
+        }
+    }
+
+    @Nested
+    @DisplayName("Get Order Detail For Admin Tests")
+    class GetOrderDetailForAdmin {
+
+        @Test
+        @DisplayName("Should throw AppException when order id is invalid format")
+        void shouldThrowAppException_whenOrderIdIsInvalidFormat() {
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.getOrderDetailForAdmin("invalid-uuid"))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderRepository, never()).findWithUserById(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order does not exist")
+        void shouldThrowAppException_whenOrderDoesNotExist() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.getOrderDetailForAdmin(orderId.toString()))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderItemRepository, never()).findByOrderIdOrderByIdAsc(any());
+        }
+
+        @Test
+        @DisplayName("Should return admin order detail successfully when order exists")
+        void shouldReturnAdminOrderDetailSuccessfully_whenOrderExists() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            UUID customerId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            User user = User.builder()
+                    .id(customerId)
+                    .name("Hồ Gia Bảo")
+                    .email("customer@example.com")
+                    .build();
+
+            Order order = Order.builder()
+                    .id(orderId)
+                    .user(user)
+                    .orderNumber("ORD-20261012-DET1")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .subtotalAmount(new BigDecimal("5000000"))
+                    .shippingFee(new BigDecimal("30000"))
+                    .taxAmount(new BigDecimal("400000"))
+                    .totalAmount(new BigDecimal("5430000"))
+                    .shippingFullName("Hồ Gia Bảo")
+                    .shippingPhoneNumber("+84901234567")
+                    .shippingStreetAddress("123 Nguyễn Huệ")
+                    .shippingWard("Phường Bến Nghé")
+                    .shippingState("Quận 1")
+                    .shippingCity("TP.HCM")
+                    .shippingZipCode("70000")
+                    .confirmedAt(now)
+                    .build();
+
+            Product product = Product.builder()
+                    .id(UUID.randomUUID())
+                    .build();
+
+            OrderItem item = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order)
+                    .product(product)
+                    .productName("Wireless Bluetooth Headphones")
+                    .price(new BigDecimal("2500000"))
+                    .quantity(2)
+                    .subtotal(new BigDecimal("5000000"))
+                    .productImage("products/headphones.jpg")
+                    .build();
+
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item));
+            when(objectStorageService.getPublicUrl("products/headphones.jpg"))
+                    .thenReturn("https://cdn.example.com/products/headphones.jpg");
+
+            // Act
+            AdminOrderDetailResponse result = orderService.getOrderDetailForAdmin(orderId.toString());
+
+            // Assert
+            assertThat(result).isNotNull();
+            assertThat(result.id()).isEqualTo(orderId);
+            assertThat(result.orderNumber()).isEqualTo("ORD-20261012-DET1");
+            assertThat(result.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(result.paymentMethod()).isEqualTo(PaymentMethod.STRIPE);
+            assertThat(result.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(result.subtotalAmount()).isEqualByComparingTo("5000000");
+            assertThat(result.shippingFee()).isEqualByComparingTo("30000");
+            assertThat(result.taxAmount()).isEqualByComparingTo("400000");
+            assertThat(result.totalAmount()).isEqualByComparingTo("5430000");
+            assertThat(result.confirmedAt()).isEqualTo(now);
+
+            // Customer
+            assertThat(result.customer()).isNotNull();
+            assertThat(result.customer().id()).isEqualTo(customerId);
+            assertThat(result.customer().name()).isEqualTo("Hồ Gia Bảo");
+            assertThat(result.customer().email()).isEqualTo("customer@example.com");
+
+            // Shipping Address
+            assertThat(result.shippingAddress()).isNotNull();
+            assertThat(result.shippingAddress().fullName()).isEqualTo("Hồ Gia Bảo");
+            assertThat(result.shippingAddress().phoneNumber()).isEqualTo("+84901234567");
+            assertThat(result.shippingAddress().streetAddress()).isEqualTo("123 Nguyễn Huệ");
+            assertThat(result.shippingAddress().ward()).isEqualTo("Phường Bến Nghé");
+            assertThat(result.shippingAddress().state()).isEqualTo("Quận 1");
+            assertThat(result.shippingAddress().city()).isEqualTo("TP.HCM");
+            assertThat(result.shippingAddress().zipCode()).isEqualTo("70000");
+
+            // Items
+            assertThat(result.items()).hasSize(1);
+            assertThat(result.items().get(0).productName()).isEqualTo("Wireless Bluetooth Headphones");
+            assertThat(result.items().get(0).productImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
+            assertThat(result.items().get(0).quantity()).isEqualTo(2);
+            assertThat(result.items().get(0).subtotal()).isEqualByComparingTo("5000000");
         }
     }
 }
