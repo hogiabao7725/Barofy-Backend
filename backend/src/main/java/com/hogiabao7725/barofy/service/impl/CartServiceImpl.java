@@ -24,7 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 @Service
@@ -170,5 +172,28 @@ public class CartServiceImpl implements CartService {
         CartProductResponse productResponse = cartMapper.toProductResponse(product, imageUrl);
 
         return cartMapper.toItemResponse(item, productResponse, subtotal, isAvailable);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CartItem> getCartItemsForCheckout(UUID userId, List<UUID> cartItemIds) {
+        if (cartItemIds == null || cartItemIds.isEmpty()) {
+            throw new AppException(ErrorCode.CART_EMPTY);
+        }
+
+        Set<UUID> uniqueItemIds = new HashSet<>(cartItemIds);
+        List<CartItem> selectedItems = cartItemRepository.findAllSelectedForCheckout(userId, uniqueItemIds);
+
+        if (selectedItems.size() != uniqueItemIds.size()) {
+            throw new AppException(ErrorCode.CART_ITEM_NOT_FOUND);
+        }
+
+        return selectedItems;
+    }
+
+    @Override
+    @Transactional
+    public void removePurchasedItems(UUID userId, List<UUID> cartItemIds) {
+        cartItemRepository.deleteAllByIdInAndUserId(cartItemIds, userId);
     }
 }

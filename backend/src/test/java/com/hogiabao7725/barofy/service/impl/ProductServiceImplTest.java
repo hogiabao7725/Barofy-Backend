@@ -906,4 +906,70 @@ class ProductServiceImplTest {
             verifyNoInteractions(productMapper);
         }
     }
+
+    @Nested
+    @DisplayName("deductStock")
+    class DeductStockTests {
+
+        @Test
+        @DisplayName("Should successfully deduct stock when stock is sufficient")
+        void deductStock_WhenSufficientStock_ShouldSucceed() {
+            UUID productId = UUID.randomUUID();
+            int quantity = 2;
+
+            when(productRepository.deductStock(productId, quantity)).thenReturn(1);
+
+            productService.deductStock(productId, quantity);
+
+            verify(productRepository, times(1)).deductStock(productId, quantity);
+        }
+
+        @Test
+        @DisplayName("Should throw INSUFFICIENT_STOCK when deductStock returns 0")
+        void deductStock_WhenInsufficientStock_ShouldThrowAppException() {
+            UUID productId = UUID.randomUUID();
+            int quantity = 5;
+
+            when(productRepository.deductStock(productId, quantity)).thenReturn(0);
+
+            assertThatThrownBy(() -> productService.deductStock(productId, quantity))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_STOCK));
+
+            verify(productRepository, times(1)).deductStock(productId, quantity);
+        }
+    }
+
+    @Nested
+    @DisplayName("restoreStock")
+    class RestoreStockTests {
+
+        @Test
+        @DisplayName("Should successfully restore stock")
+        void restoreStock_WhenProductExists_ShouldSucceed() {
+            UUID productId = UUID.randomUUID();
+            int quantity = 2;
+
+            when(productRepository.restoreStock(productId, quantity)).thenReturn(1);
+
+            productService.restoreStock(productId, quantity);
+
+            verify(productRepository, times(1)).restoreStock(productId, quantity);
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when restoreStock returns 0")
+        void restoreStock_WhenProductNotFound_ShouldThrowAppException() {
+            UUID productId = UUID.randomUUID();
+            int quantity = 5;
+
+            when(productRepository.restoreStock(productId, quantity)).thenReturn(0);
+
+            assertThatThrownBy(() -> productService.restoreStock(productId, quantity))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.PRODUCT_NOT_FOUND));
+
+            verify(productRepository, times(1)).restoreStock(productId, quantity);
+        }
+    }
 }
