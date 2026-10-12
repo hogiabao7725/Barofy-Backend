@@ -58,7 +58,8 @@ public enum ErrorCode {
     // === Order ===
     CART_EMPTY("Cannot place order with an empty cart", HttpStatus.BAD_REQUEST),
     PRODUCT_NOT_AVAILABLE("Product is not available for purchase", HttpStatus.BAD_REQUEST),
-    ORDER_NOT_FOUND("Order not found", HttpStatus.NOT_FOUND);
+    ORDER_NOT_FOUND("Order not found", HttpStatus.NOT_FOUND),
+    ORDER_CANNOT_BE_CANCELLED("Order cannot be cancelled in its current state", HttpStatus.BAD_REQUEST);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

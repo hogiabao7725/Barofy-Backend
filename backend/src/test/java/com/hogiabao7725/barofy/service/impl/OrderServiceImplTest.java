@@ -424,7 +424,7 @@ class OrderServiceImplTest {
 
             // Assert
             assertThat(result).isEmpty();
-            verify(orderItemRepository, never()).findByOrderIdInOrderByCreatedAtAsc(anyList());
+            verify(orderItemRepository, never()).findByOrderIdInOrderByIdAsc(anyList());
         }
 
         @Test
@@ -477,7 +477,7 @@ class OrderServiceImplTest {
                     .build();
 
             when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(order1, order2));
-            when(orderItemRepository.findByOrderIdInOrderByCreatedAtAsc(List.of(order1Id, order2Id)))
+            when(orderItemRepository.findByOrderIdInOrderByIdAsc(List.of(order1Id, order2Id)))
                     .thenReturn(List.of(item1, item2, item3));
             when(objectStorageService.getPublicUrl("products/headphones.jpg"))
                     .thenReturn("https://cdn.example.com/products/headphones.jpg");
@@ -545,7 +545,7 @@ class OrderServiceImplTest {
                     .extracting(e -> ((AppException) e).getErrorCode())
                     .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
 
-            verify(orderItemRepository, never()).findByOrderIdOrderByCreatedAtAsc(any());
+            verify(orderItemRepository, never()).findByOrderIdOrderByIdAsc(any());
         }
 
         @Test
@@ -586,7 +586,7 @@ class OrderServiceImplTest {
                     .build();
 
             when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
-            when(orderItemRepository.findByOrderIdOrderByCreatedAtAsc(orderId)).thenReturn(List.of(item));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item));
             when(objectStorageService.getPublicUrl("products/headphones.jpg"))
                     .thenReturn("https://cdn.example.com/products/headphones.jpg");
 
@@ -622,6 +622,162 @@ class OrderServiceImplTest {
             assertThat(response.items().get(0).quantity()).isEqualTo(2);
             assertThat(response.items().get(0).subtotal()).isEqualByComparingTo("5000000");
             assertThat(response.items().get(0).productImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
+        }
+    }
+
+    @Nested
+    @DisplayName("Cancel Order Tests")
+    class CancelOrder {
+
+        @Test
+        @DisplayName("Should throw ORDER_NOT_FOUND when orderId format is invalid")
+        void shouldThrowOrderNotFound_whenOrderIdIsInvalid() {
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, "invalid-uuid"))
+                    .isInstanceOf(AppException.class)
+                    .extracting(e -> ((AppException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderRepository, never()).findByIdAndUserId(any(), any());
+            verify(productService, never()).restoreStock(any(), anyInt());
+        }
+
+        @Test
+        @DisplayName("Should throw ORDER_NOT_FOUND when order does not exist or belongs to another user (IDOR protection)")
+        void shouldThrowOrderNotFound_whenOrderDoesNotExistOrBelongsToAnotherUser() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, orderId.toString()))
+                    .isInstanceOf(AppException.class)
+                    .extracting(e -> ((AppException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(productService, never()).restoreStock(any(), anyInt());
+        }
+
+        @Test
+        @DisplayName("Should throw ORDER_CANNOT_BE_CANCELLED when order status is SHIPPED")
+        void shouldThrowOrderCannotBeCancelled_whenOrderStatusIsShipped() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .status(OrderStatus.SHIPPED)
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, orderId.toString()))
+                    .isInstanceOf(AppException.class)
+                    .extracting(e -> ((AppException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
+
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw ORDER_CANNOT_BE_CANCELLED when order status is DELIVERED")
+        void shouldThrowOrderCannotBeCancelled_whenOrderStatusIsDelivered() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .status(OrderStatus.DELIVERED)
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, orderId.toString()))
+                    .isInstanceOf(AppException.class)
+                    .extracting(e -> ((AppException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
+
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw ORDER_CANNOT_BE_CANCELLED when order status is already CANCELLED")
+        void shouldThrowOrderCannotBeCancelled_whenOrderStatusIsAlreadyCancelled() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .status(OrderStatus.CANCELLED)
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, orderId.toString()))
+                    .isInstanceOf(AppException.class)
+                    .extracting(e -> ((AppException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
+
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should cancel order successfully and restore stock in ascending order of productId")
+        void shouldCancelOrderSuccessfully_andRestoreStockInLockOrder() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            UUID smallerId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            UUID largerId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+            Product p1 = Product.builder().id(largerId).name("Larger Product").thumbnailKey("products/p1.jpg").build();
+            Product p2 = Product.builder().id(smallerId).name("Smaller Product").thumbnailKey("products/p2.jpg").build();
+
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-20261012-CANCEL")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .subtotalAmount(new BigDecimal("300000"))
+                    .shippingFee(new BigDecimal("30000"))
+                    .taxAmount(new BigDecimal("24000"))
+                    .totalAmount(new BigDecimal("354000"))
+                    .shippingFullName("Hồ Gia Bảo")
+                    .shippingPhoneNumber("+84901234567")
+                    .shippingStreetAddress("123 Nguyễn Huệ")
+                    .shippingWard("Phường Bến Nghé")
+                    .shippingState("Quận 1")
+                    .shippingCity("TP.HCM")
+                    .build();
+
+            // Return items unordered (larger product first)
+            OrderItem item1 = OrderItem.builder().id(UUID.randomUUID()).order(order).product(p1).productName("Larger Product").quantity(1).price(new BigDecimal("200000")).subtotal(new BigDecimal("200000")).productImage("products/p1.jpg").build();
+            OrderItem item2 = OrderItem.builder().id(UUID.randomUUID()).order(order).product(p2).productName("Smaller Product").quantity(2).price(new BigDecimal("50000")).subtotal(new BigDecimal("100000")).productImage("products/p2.jpg").build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item1, item2));
+            when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+            when(objectStorageService.getPublicUrl("products/p1.jpg")).thenReturn("https://cdn.example.com/p1.jpg");
+            when(objectStorageService.getPublicUrl("products/p2.jpg")).thenReturn("https://cdn.example.com/p2.jpg");
+
+            // Act
+            OrderDetailResponse response = orderService.cancelOrder(userId, orderId.toString());
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(orderId);
+            assertThat(response.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(response.cancelledAt()).isNotNull();
+
+            // Verify stock restoration was invoked in ascending order of productId (lock ordering)
+            org.mockito.InOrder inOrder = inOrder(productService);
+            inOrder.verify(productService).restoreStock(smallerId, 2);
+            inOrder.verify(productService).restoreStock(largerId, 1);
+
+            verify(orderRepository).save(order);
         }
     }
 }

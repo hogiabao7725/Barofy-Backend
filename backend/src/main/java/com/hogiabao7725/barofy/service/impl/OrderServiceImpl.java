@@ -100,7 +100,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         List<UUID> orderIds = orders.stream().map(Order::getId).toList();
-        List<OrderItem> allItems = orderItemRepository.findByOrderIdInOrderByCreatedAtAsc(orderIds);
+        List<OrderItem> allItems = orderItemRepository.findByOrderIdInOrderByIdAsc(orderIds);
 
         Map<UUID, List<OrderItem>> itemsByOrderId = allItems.stream()
                 .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
@@ -141,11 +141,44 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
 
-        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByCreatedAtAsc(orderId);
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
         List<OrderItemResponse> itemResponses = mapToOrderItemResponses(items);
         OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(order);
 
         return orderMapper.toDetailResponse(order, addressResponse, itemResponses, false);
+    }
+
+    @Override
+    @Transactional
+    public OrderDetailResponse cancelOrder(UUID userId, String id) {
+        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
+        Order order = orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+        if (order.getStatus() != OrderStatus.CONFIRMED && order.getStatus() != OrderStatus.PENDING) {
+            throw new AppException(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
+        }
+
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
+
+        // Sort items by product ID ascending to enforce global lock ordering
+        List<OrderItem> sortedItems = items.stream()
+                .filter(item -> item.getProduct() != null)
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .toList();
+
+        for (OrderItem item : sortedItems) {
+            productService.restoreStock(item.getProduct().getId(), item.getQuantity());
+        }
+
+        order.setStatus(OrderStatus.CANCELLED);
+        order.setCancelledAt(Instant.now());
+        Order updatedOrder = orderRepository.save(order);
+
+        List<OrderItemResponse> itemResponses = mapToOrderItemResponses(items);
+        OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(updatedOrder);
+
+        return orderMapper.toDetailResponse(updatedOrder, addressResponse, itemResponses, false);
     }
 
     // Sorts cart items in ascending order by product ID to enforce global lock ordering

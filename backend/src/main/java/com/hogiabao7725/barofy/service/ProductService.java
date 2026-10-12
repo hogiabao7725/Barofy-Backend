@@ -31,5 +31,7 @@ public interface ProductService {
     Product getActiveEntityById(UUID id);
 
     void deductStock(UUID productId, int quantity);
+
+    void restoreStock(UUID productId, int quantity);
 }
 

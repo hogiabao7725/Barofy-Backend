@@ -160,6 +160,15 @@ public class ProductServiceImpl implements ProductService {
         }
     }
 
+    @Override
+    @Transactional
+    public void restoreStock(UUID productId, int quantity) {
+        int updatedRows = productRepository.restoreStock(productId, quantity);
+        if (updatedRows < 1) {
+            throw new AppException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+    }
+
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {
         List<ProductImage> images = new ArrayList<>(imageKeys.size());
         for (int i = 0; i < imageKeys.size(); i++) {
