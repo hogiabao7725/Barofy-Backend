@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.request.UpdateOrderStatusRequest;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderCustomerResponse;
@@ -163,16 +164,7 @@ public class OrderServiceImpl implements OrderService {
         }
 
         List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
-
-        // Sort items by product ID ascending to enforce global lock ordering
-        List<OrderItem> sortedItems = items.stream()
-                .filter(item -> item.getProduct() != null)
-                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
-                .toList();
-
-        for (OrderItem item : sortedItems) {
-            productService.restoreStock(item.getProduct().getId(), item.getQuantity());
-        }
+        restoreStockForOrderItems(items);
 
         order.setStatus(OrderStatus.CANCELLED);
         order.setCancelledAt(Instant.now());
@@ -233,6 +225,75 @@ public class OrderServiceImpl implements OrderService {
         OrderCustomerResponse customer = orderMapper.toCustomerResponse(order.getUser());
 
         return orderMapper.toAdminDetailResponse(order, customer, addressResponse, itemResponses);
+    }
+
+    @Override
+    @Transactional
+    public AdminOrderDetailResponse updateOrderStatusForAdmin(String id, UpdateOrderStatusRequest request) {
+        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
+        Order order = orderRepository.findWithUserById(orderId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+        OrderStatus currentStatus = order.getStatus();
+        OrderStatus targetStatus = request.status();
+
+        validateStatusTransition(currentStatus, targetStatus);
+
+        Instant now = Instant.now();
+        order.setStatus(targetStatus);
+
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
+
+        switch (targetStatus) {
+            case CONFIRMED -> {
+                if (order.getConfirmedAt() == null) {
+                    order.setConfirmedAt(now);
+                }
+            }
+            case SHIPPED -> order.setShippedAt(now);
+            case DELIVERED -> order.setDeliveredAt(now);
+            case CANCELLED -> {
+                order.setCancelledAt(now);
+                restoreStockForOrderItems(items);
+            }
+            default -> throw new AppException(ErrorCode.ORDER_STATUS_INVALID);
+        }
+
+        Order updatedOrder = orderRepository.save(order);
+
+        List<OrderItemResponse> itemResponses = mapToOrderItemResponses(items);
+        OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(updatedOrder);
+        OrderCustomerResponse customer = orderMapper.toCustomerResponse(updatedOrder.getUser());
+
+        return orderMapper.toAdminDetailResponse(updatedOrder, customer, addressResponse, itemResponses);
+    }
+
+    private void validateStatusTransition(OrderStatus current, OrderStatus target) {
+        if (current == target) {
+            throw new AppException(ErrorCode.ORDER_STATUS_INVALID);
+        }
+
+        boolean isValid = switch (current) {
+            case PENDING -> target == OrderStatus.CONFIRMED || target == OrderStatus.CANCELLED;
+            case CONFIRMED -> target == OrderStatus.SHIPPED || target == OrderStatus.CANCELLED;
+            case SHIPPED -> target == OrderStatus.DELIVERED || target == OrderStatus.CANCELLED;
+            case DELIVERED, CANCELLED -> false;
+        };
+
+        if (!isValid) {
+            throw new AppException(ErrorCode.ORDER_STATUS_INVALID);
+        }
+    }
+
+    private void restoreStockForOrderItems(List<OrderItem> items) {
+        List<OrderItem> sortedItems = items.stream()
+                .filter(item -> item.getProduct() != null)
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .toList();
+
+        for (OrderItem item : sortedItems) {
+            productService.restoreStock(item.getProduct().getId(), item.getQuantity());
+        }
     }
 
     // Sorts cart items in ascending order by product ID to enforce global lock ordering

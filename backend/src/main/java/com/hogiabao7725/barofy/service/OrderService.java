@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service;
 
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.request.UpdateOrderStatusRequest;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
@@ -22,4 +23,6 @@ public interface OrderService {
     List<AdminOrderSummaryResponse> getAllOrdersForAdmin();
 
     AdminOrderDetailResponse getOrderDetailForAdmin(String id);
+
+    AdminOrderDetailResponse updateOrderStatusForAdmin(String id, UpdateOrderStatusRequest request);
 }

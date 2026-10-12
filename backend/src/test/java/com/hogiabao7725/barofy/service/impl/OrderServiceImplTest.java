@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.request.UpdateOrderStatusRequest;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
@@ -1031,6 +1032,292 @@ class OrderServiceImplTest {
             assertThat(result.items().get(0).productImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
             assertThat(result.items().get(0).quantity()).isEqualTo(2);
             assertThat(result.items().get(0).subtotal()).isEqualByComparingTo("5000000");
+        }
+    }
+
+    @Nested
+    @DisplayName("Update Order Status For Admin Tests")
+    class UpdateOrderStatusForAdmin {
+
+        @Test
+        @DisplayName("Should throw AppException when order id is invalid format")
+        void shouldThrowAppException_whenOrderIdIsInvalidFormat() {
+            // Arrange
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.SHIPPED);
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.updateOrderStatusForAdmin("invalid-uuid", request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderRepository, never()).findWithUserById(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order does not exist")
+        void shouldThrowAppException_whenOrderDoesNotExist() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.SHIPPED);
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.updateOrderStatusForAdmin(orderId.toString(), request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when target status is same as current status")
+        void shouldThrowAppException_whenTargetStatusIsSameAsCurrent() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder().id(orderId).status(OrderStatus.CONFIRMED).build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CONFIRMED);
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.updateOrderStatusForAdmin(orderId.toString(), request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_STATUS_INVALID);
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when transition is backward")
+        void shouldThrowAppException_whenTransitionIsBackward() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder().id(orderId).status(OrderStatus.SHIPPED).build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CONFIRMED);
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.updateOrderStatusForAdmin(orderId.toString(), request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_STATUS_INVALID);
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when transition jumps forward")
+        void shouldThrowAppException_whenTransitionJumpsForward() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder().id(orderId).status(OrderStatus.CONFIRMED).build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.DELIVERED);
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.updateOrderStatusForAdmin(orderId.toString(), request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_STATUS_INVALID);
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order is in terminal state DELIVERED")
+        void shouldThrowAppException_whenOrderIsDelivered() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder().id(orderId).status(OrderStatus.DELIVERED).build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CANCELLED);
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.updateOrderStatusForAdmin(orderId.toString(), request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_STATUS_INVALID);
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order is in terminal state CANCELLED")
+        void shouldThrowAppException_whenOrderIsCancelled() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder().id(orderId).status(OrderStatus.CANCELLED).build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CONFIRMED);
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.updateOrderStatusForAdmin(orderId.toString(), request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_STATUS_INVALID);
+
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should transition from PENDING to CONFIRMED and set confirmedAt if null")
+        void shouldTransitionFromPendingToConfirmedSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            User user = User.builder().id(UUID.randomUUID()).name("User A").email("a@example.com").build();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .user(user)
+                    .status(OrderStatus.PENDING)
+                    .confirmedAt(null)
+                    .build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CONFIRMED);
+
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of());
+            when(orderRepository.save(order)).thenReturn(order);
+
+            // Act
+            AdminOrderDetailResponse result = orderService.updateOrderStatusForAdmin(orderId.toString(), request);
+
+            // Assert
+            assertThat(result.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(order.getConfirmedAt()).isNotNull();
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository).save(order);
+        }
+
+        @Test
+        @DisplayName("Should transition from CONFIRMED to SHIPPED and set shippedAt")
+        void shouldTransitionFromConfirmedToShippedSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            User user = User.builder().id(UUID.randomUUID()).name("User A").email("a@example.com").build();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .user(user)
+                    .status(OrderStatus.CONFIRMED)
+                    .build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.SHIPPED);
+
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of());
+            when(orderRepository.save(order)).thenReturn(order);
+
+            // Act
+            AdminOrderDetailResponse result = orderService.updateOrderStatusForAdmin(orderId.toString(), request);
+
+            // Assert
+            assertThat(result.status()).isEqualTo(OrderStatus.SHIPPED);
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.SHIPPED);
+            assertThat(order.getShippedAt()).isNotNull();
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository).save(order);
+        }
+
+        @Test
+        @DisplayName("Should transition from SHIPPED to DELIVERED and set deliveredAt")
+        void shouldTransitionFromShippedToDeliveredSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            User user = User.builder().id(UUID.randomUUID()).name("User A").email("a@example.com").build();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .user(user)
+                    .status(OrderStatus.SHIPPED)
+                    .build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.DELIVERED);
+
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of());
+            when(orderRepository.save(order)).thenReturn(order);
+
+            // Act
+            AdminOrderDetailResponse result = orderService.updateOrderStatusForAdmin(orderId.toString(), request);
+
+            // Assert
+            assertThat(result.status()).isEqualTo(OrderStatus.DELIVERED);
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.DELIVERED);
+            assertThat(order.getDeliveredAt()).isNotNull();
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository).save(order);
+        }
+
+        @Test
+        @DisplayName("Should transition to CANCELLED and restore stock in productId order when current is CONFIRMED")
+        void shouldTransitionToCancelledAndRestoreStockSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            UUID prod1Id = UUID.fromString("0194a000-0000-7000-8000-000000000002");
+            UUID prod2Id = UUID.fromString("0194a000-0000-7000-8000-000000000001");
+
+            Product prod1 = Product.builder().id(prod1Id).build();
+            Product prod2 = Product.builder().id(prod2Id).build();
+
+            OrderItem item1 = OrderItem.builder().id(UUID.randomUUID()).product(prod1).quantity(3).build();
+            OrderItem item2 = OrderItem.builder().id(UUID.randomUUID()).product(prod2).quantity(1).build();
+
+            User user = User.builder().id(UUID.randomUUID()).name("User A").email("a@example.com").build();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .user(user)
+                    .status(OrderStatus.CONFIRMED)
+                    .build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CANCELLED);
+
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item1, item2));
+            when(orderRepository.save(order)).thenReturn(order);
+
+            // Act
+            AdminOrderDetailResponse result = orderService.updateOrderStatusForAdmin(orderId.toString(), request);
+
+            // Assert
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(order.getCancelledAt()).isNotNull();
+
+            // Verify stock restoration in prod2 (ascending) then prod1 order
+            var inOrder = inOrder(productService);
+            inOrder.verify(productService).restoreStock(prod2Id, 1);
+            inOrder.verify(productService).restoreStock(prod1Id, 3);
+            verify(orderRepository).save(order);
+        }
+
+        @Test
+        @DisplayName("Should transition from SHIPPED to CANCELLED and restore stock successfully")
+        void shouldTransitionFromShippedToCancelledAndRestoreStockSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            UUID prodId = UUID.randomUUID();
+            Product prod = Product.builder().id(prodId).build();
+            OrderItem item = OrderItem.builder().id(UUID.randomUUID()).product(prod).quantity(2).build();
+
+            User user = User.builder().id(UUID.randomUUID()).name("User A").email("a@example.com").build();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .user(user)
+                    .status(OrderStatus.SHIPPED)
+                    .build();
+            UpdateOrderStatusRequest request = new UpdateOrderStatusRequest(OrderStatus.CANCELLED);
+
+            when(orderRepository.findWithUserById(orderId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item));
+            when(orderRepository.save(order)).thenReturn(order);
+
+            // Act
+            AdminOrderDetailResponse result = orderService.updateOrderStatusForAdmin(orderId.toString(), request);
+
+            // Assert
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(order.getCancelledAt()).isNotNull();
+
+            verify(productService).restoreStock(prodId, 2);
+            verify(orderRepository).save(order);
         }
     }
 }
