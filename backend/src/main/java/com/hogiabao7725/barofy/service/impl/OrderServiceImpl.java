@@ -2,6 +2,8 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderCustomerResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
@@ -179,6 +181,42 @@ public class OrderServiceImpl implements OrderService {
         OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(updatedOrder);
 
         return orderMapper.toDetailResponse(updatedOrder, addressResponse, itemResponses, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AdminOrderSummaryResponse> getAllOrdersForAdmin() {
+        List<Order> orders = orderRepository.findAllByOrderByCreatedAtDesc();
+        if (orders.isEmpty()) {
+            return List.of();
+        }
+
+        List<UUID> orderIds = orders.stream().map(Order::getId).toList();
+        List<OrderItem> allItems = orderItemRepository.findByOrderIdInOrderByIdAsc(orderIds);
+
+        Map<UUID, List<OrderItem>> itemsByOrderId = allItems.stream()
+                .collect(Collectors.groupingBy(item -> item.getOrder().getId()));
+
+        return orders.stream().map(order -> {
+            List<OrderItem> items = itemsByOrderId.get(order.getId());
+            int totalItems = 0;
+            String firstItemName = null;
+            String firstItemImage = null;
+
+            if (items != null && !items.isEmpty()) {
+                for (OrderItem item : items) {
+                    totalItems += item.getQuantity();
+                }
+                OrderItem firstItem = items.getFirst();
+                firstItemName = firstItem.getProductName();
+                if (firstItem.getProductImage() != null) {
+                    firstItemImage = objectStorageService.getPublicUrl(firstItem.getProductImage());
+                }
+            }
+
+            OrderCustomerResponse customer = orderMapper.toCustomerResponse(order.getUser());
+            return orderMapper.toAdminSummaryResponse(order, customer, totalItems, firstItemName, firstItemImage);
+        }).toList();
     }
 
     // Sorts cart items in ascending order by product ID to enforce global lock ordering

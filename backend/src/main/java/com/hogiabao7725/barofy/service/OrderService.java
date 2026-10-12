@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service;
 
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 
@@ -16,4 +17,6 @@ public interface OrderService {
     OrderDetailResponse getOrderDetail(UUID userId, String id);
 
     OrderDetailResponse cancelOrder(UUID userId, String id);
+
+    List<AdminOrderSummaryResponse> getAllOrdersForAdmin();
 }

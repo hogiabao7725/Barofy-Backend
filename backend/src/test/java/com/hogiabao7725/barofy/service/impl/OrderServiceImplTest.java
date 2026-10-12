@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.response.AdminOrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.CartItem;
@@ -778,6 +779,129 @@ class OrderServiceImplTest {
             inOrder.verify(productService).restoreStock(largerId, 1);
 
             verify(orderRepository).save(order);
+        }
+    }
+
+    @Nested
+    @DisplayName("Get All Orders For Admin Tests")
+    class GetAllOrdersForAdmin {
+
+        @Test
+        @DisplayName("Should return empty list when no orders exist in system")
+        void shouldReturnEmptyList_whenNoOrdersExistInSystem() {
+            // Arrange
+            when(orderRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
+
+            // Act
+            List<AdminOrderSummaryResponse> result = orderService.getAllOrdersForAdmin();
+
+            // Assert
+            assertThat(result).isEmpty();
+            verify(orderItemRepository, never()).findByOrderIdInOrderByIdAsc(anyList());
+        }
+
+        @Test
+        @DisplayName("Should return all orders for admin successfully with batch items and customer info")
+        void shouldReturnAllOrdersForAdminSuccessfully() {
+            // Arrange
+            UUID order1Id = UUID.randomUUID();
+            UUID order2Id = UUID.randomUUID();
+
+            User user1 = User.builder()
+                    .id(UUID.randomUUID())
+                    .name("Nguyễn Văn A")
+                    .email("nguyenvana@example.com")
+                    .build();
+
+            User user2 = User.builder()
+                    .id(UUID.randomUUID())
+                    .name("Trần Thị B")
+                    .email("tranthib@example.com")
+                    .build();
+
+            Order order1 = Order.builder()
+                    .id(order1Id)
+                    .user(user1)
+                    .orderNumber("ORD-20261012-ADM1")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .totalAmount(new BigDecimal("5000000"))
+                    .build();
+
+            Order order2 = Order.builder()
+                    .id(order2Id)
+                    .user(user2)
+                    .orderNumber("ORD-20261012-ADM2")
+                    .status(OrderStatus.DELIVERED)
+                    .paymentMethod(PaymentMethod.COD)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .totalAmount(new BigDecimal("1500000"))
+                    .build();
+
+            OrderItem item1 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order1)
+                    .productName("Wireless Headphones")
+                    .productImage("products/headphones.jpg")
+                    .quantity(2)
+                    .build();
+
+            OrderItem item2 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order1)
+                    .productName("Protective Case")
+                    .productImage("products/case.jpg")
+                    .quantity(1)
+                    .build();
+
+            OrderItem item3 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order2)
+                    .productName("Wireless Mouse")
+                    .productImage("products/mouse.jpg")
+                    .quantity(1)
+                    .build();
+
+            when(orderRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(order1, order2));
+            when(orderItemRepository.findByOrderIdInOrderByIdAsc(List.of(order1Id, order2Id)))
+                    .thenReturn(List.of(item1, item2, item3));
+            when(objectStorageService.getPublicUrl("products/headphones.jpg"))
+                    .thenReturn("https://cdn.example.com/products/headphones.jpg");
+            when(objectStorageService.getPublicUrl("products/mouse.jpg"))
+                    .thenReturn("https://cdn.example.com/products/mouse.jpg");
+
+            // Act
+            List<AdminOrderSummaryResponse> result = orderService.getAllOrdersForAdmin();
+
+            // Assert
+            assertThat(result).hasSize(2);
+
+            AdminOrderSummaryResponse summary1 = result.get(0);
+            assertThat(summary1.id()).isEqualTo(order1Id);
+            assertThat(summary1.orderNumber()).isEqualTo("ORD-20261012-ADM1");
+            assertThat(summary1.customer().name()).isEqualTo("Nguyễn Văn A");
+            assertThat(summary1.customer().email()).isEqualTo("nguyenvana@example.com");
+            assertThat(summary1.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(summary1.paymentMethod()).isEqualTo(PaymentMethod.STRIPE);
+            assertThat(summary1.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(summary1.totalAmount()).isEqualByComparingTo("5000000");
+            assertThat(summary1.totalItems()).isEqualTo(3);
+            assertThat(summary1.firstItemName()).isEqualTo("Wireless Headphones");
+            assertThat(summary1.firstItemImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
+
+            AdminOrderSummaryResponse summary2 = result.get(1);
+            assertThat(summary2.id()).isEqualTo(order2Id);
+            assertThat(summary2.orderNumber()).isEqualTo("ORD-20261012-ADM2");
+            assertThat(summary2.customer().name()).isEqualTo("Trần Thị B");
+            assertThat(summary2.customer().email()).isEqualTo("tranthib@example.com");
+            assertThat(summary2.status()).isEqualTo(OrderStatus.DELIVERED);
+            assertThat(summary2.paymentMethod()).isEqualTo(PaymentMethod.COD);
+            assertThat(summary2.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(summary2.totalAmount()).isEqualByComparingTo("1500000");
+            assertThat(summary2.totalItems()).isEqualTo(1);
+            assertThat(summary2.firstItemName()).isEqualTo("Wireless Mouse");
+            assertThat(summary2.firstItemImage()).isEqualTo("https://cdn.example.com/products/mouse.jpg");
         }
     }
 }
