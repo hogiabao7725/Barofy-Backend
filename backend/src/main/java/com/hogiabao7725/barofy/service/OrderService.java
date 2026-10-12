@@ -12,4 +12,6 @@ public interface OrderService {
     OrderDetailResponse createOrder(UUID userId, CreateOrderRequest request);
 
     List<OrderSummaryResponse> getMyOrders(UUID userId);
+
+    OrderDetailResponse getOrderDetail(UUID userId, String id);
 }

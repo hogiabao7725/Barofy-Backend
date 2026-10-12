@@ -134,6 +134,20 @@ public class OrderServiceImpl implements OrderService {
         );
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public OrderDetailResponse getOrderDetail(UUID userId, String id) {
+        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
+        Order order = orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByCreatedAtAsc(orderId);
+        List<OrderItemResponse> itemResponses = mapToOrderItemResponses(items);
+        OrderShippingAddressResponse addressResponse = orderMapper.toShippingAddressResponse(order);
+
+        return orderMapper.toDetailResponse(order, addressResponse, itemResponses, false);
+    }
+
     // Sorts cart items in ascending order by product ID to enforce global lock ordering
     private List<CartItem> sortCartItemsByProductId(List<CartItem> cartItems) {
         return cartItems.stream()

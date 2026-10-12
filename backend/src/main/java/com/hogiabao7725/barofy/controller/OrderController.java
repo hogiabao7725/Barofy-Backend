@@ -11,6 +11,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -42,5 +43,14 @@ public class OrderController {
     ) {
         List<OrderSummaryResponse> response = orderService.getMyOrders(principal.id());
         return ApiResponse.success("Orders retrieved successfully", response);
+    }
+
+    @GetMapping("/{id}")
+    public ApiResponse<OrderDetailResponse> getOrderDetail(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @PathVariable String id
+    ) {
+        OrderDetailResponse response = orderService.getOrderDetail(principal.id(), id);
+        return ApiResponse.success("Order retrieved successfully", response);
     }
 }

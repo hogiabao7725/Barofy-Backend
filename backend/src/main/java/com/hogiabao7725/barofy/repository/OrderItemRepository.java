@@ -8,4 +8,6 @@ import java.util.UUID;
 
 public interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
     List<OrderItem> findByOrderIdInOrderByCreatedAtAsc(List<UUID> orderIds);
+
+    List<OrderItem> findByOrderIdOrderByCreatedAtAsc(UUID orderId);
 }

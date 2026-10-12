@@ -38,6 +38,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -512,6 +513,115 @@ class OrderServiceImplTest {
             assertThat(summary2.firstItemName()).isEqualTo("Wireless Mouse");
             assertThat(summary2.firstItemImage()).isEqualTo("https://cdn.example.com/products/mouse.jpg");
             assertThat(summary2.hasReviewed()).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("Get Order Detail Tests")
+    class GetOrderDetail {
+
+        @Test
+        @DisplayName("Should throw ORDER_NOT_FOUND when orderId format is invalid")
+        void shouldThrowOrderNotFound_whenOrderIdIsInvalid() {
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.getOrderDetail(userId, "invalid-uuid"))
+                    .isInstanceOf(AppException.class)
+                    .extracting(e -> ((AppException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderRepository, never()).findByIdAndUserId(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should throw ORDER_NOT_FOUND when order does not exist or belongs to another user (IDOR protection)")
+        void shouldThrowOrderNotFound_whenOrderDoesNotExistOrBelongsToAnotherUser() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.getOrderDetail(userId, orderId.toString()))
+                    .isInstanceOf(AppException.class)
+                    .extracting(e -> ((AppException) e).getErrorCode())
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderItemRepository, never()).findByOrderIdOrderByCreatedAtAsc(any());
+        }
+
+        @Test
+        @DisplayName("Should return order detail successfully when order belongs to user")
+        void shouldReturnOrderDetailSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .user(sampleUser)
+                    .orderNumber("ORD-20261012-999999")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .subtotalAmount(new BigDecimal("5000000"))
+                    .shippingFee(new BigDecimal("30000"))
+                    .taxAmount(new BigDecimal("400000"))
+                    .totalAmount(new BigDecimal("5430000"))
+                    .shippingFullName("Hồ Gia Bảo")
+                    .shippingPhoneNumber("+84901234567")
+                    .shippingStreetAddress("123 Nguyễn Huệ")
+                    .shippingWard("Phường Bến Nghé")
+                    .shippingState("Quận 1")
+                    .shippingCity("TP.HCM")
+                    .shippingZipCode("70000")
+                    .confirmedAt(Instant.now())
+                    .build();
+
+            OrderItem item = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order)
+                    .product(sampleProduct)
+                    .productName("Wireless Bluetooth Headphones")
+                    .price(new BigDecimal("2500000"))
+                    .quantity(2)
+                    .subtotal(new BigDecimal("5000000"))
+                    .productImage("products/headphones.jpg")
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByCreatedAtAsc(orderId)).thenReturn(List.of(item));
+            when(objectStorageService.getPublicUrl("products/headphones.jpg"))
+                    .thenReturn("https://cdn.example.com/products/headphones.jpg");
+
+            // Act
+            OrderDetailResponse response = orderService.getOrderDetail(userId, orderId.toString());
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(orderId);
+            assertThat(response.orderNumber()).isEqualTo("ORD-20261012-999999");
+            assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(response.paymentMethod()).isEqualTo(PaymentMethod.STRIPE);
+            assertThat(response.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(response.subtotalAmount()).isEqualByComparingTo("5000000");
+            assertThat(response.shippingFee()).isEqualByComparingTo("30000");
+            assertThat(response.taxAmount()).isEqualByComparingTo("400000");
+            assertThat(response.totalAmount()).isEqualByComparingTo("5430000");
+            assertThat(response.hasReviewed()).isFalse();
+
+            // Shipping Address snapshot assertion
+            assertThat(response.shippingAddress().fullName()).isEqualTo("Hồ Gia Bảo");
+            assertThat(response.shippingAddress().phoneNumber()).isEqualTo("+84901234567");
+            assertThat(response.shippingAddress().streetAddress()).isEqualTo("123 Nguyễn Huệ");
+            assertThat(response.shippingAddress().ward()).isEqualTo("Phường Bến Nghé");
+            assertThat(response.shippingAddress().state()).isEqualTo("Quận 1");
+            assertThat(response.shippingAddress().city()).isEqualTo("TP.HCM");
+            assertThat(response.shippingAddress().zipCode()).isEqualTo("70000");
+
+            // Order Items assertion
+            assertThat(response.items()).hasSize(1);
+            assertThat(response.items().get(0).productName()).isEqualTo("Wireless Bluetooth Headphones");
+            assertThat(response.items().get(0).price()).isEqualByComparingTo("2500000");
+            assertThat(response.items().get(0).quantity()).isEqualTo(2);
+            assertThat(response.items().get(0).subtotal()).isEqualByComparingTo("5000000");
+            assertThat(response.items().get(0).productImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
         }
     }
 }
