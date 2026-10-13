@@ -114,11 +114,13 @@ public class CategoryServiceImpl implements CategoryService {
     // Internal Methods
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Category> findEntityById(UUID id) {
         return categoryRepository.findById(id);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Category getEntityById(UUID id) {
         return findEntityById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));

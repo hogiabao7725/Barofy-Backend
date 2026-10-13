@@ -39,7 +39,6 @@ public enum ErrorCode {
     // === Category ===
     CATEGORY_NOT_FOUND("Category not found", HttpStatus.NOT_FOUND),
     CATEGORY_NAME_ALREADY_EXISTS("Category name already exists", HttpStatus.CONFLICT),
-    CATEGORY_HAS_PRODUCTS("Cannot delete category because it contains active products", HttpStatus.CONFLICT),
 
     // === Cart ===
     CART_NOT_FOUND("Cart not found", HttpStatus.NOT_FOUND),
