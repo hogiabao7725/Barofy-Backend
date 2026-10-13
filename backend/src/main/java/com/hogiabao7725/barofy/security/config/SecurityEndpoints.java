@@ -5,6 +5,10 @@ import lombok.experimental.UtilityClass;
 @UtilityClass
 public class SecurityEndpoints {
 
+    public static final String[] JWT_EXCLUDED_URLS = {
+            "/auth/**"
+    };
+
     public static final String[] PUBLIC_URLS = {
             // Webhooks
             "/webhooks/**",

@@ -73,7 +73,6 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional
     public AuthResponse login(LoginRequest request) {
         Authentication authentication = authenticationManager.authenticate(
           new UsernamePasswordAuthenticationToken(request.email(), request.password())
@@ -90,7 +89,7 @@ public class AuthServiceImpl implements AuthService {
         TokenResponse tokenResponse = new TokenResponse(accessToken, refreshToken);
         UserSummaryResponse userResponse = userMapper.toSummaryResponse(user, imageUrl);
 
-        return new AuthResponse(tokenResponse, userResponse );
+        return new AuthResponse(tokenResponse, userResponse);
     }
 
     @Override
