@@ -16,14 +16,10 @@ public interface AddressMapper {
     AddressResponse toResponse(Address address);
 
     @BeanMapping(unmappedTargetPolicy = ReportingPolicy.IGNORE)
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "user", ignore = true)
     @Mapping(target = "defaultAddress", source = "isDefault")
     Address toEntity(AddressRequest request);
 
     @BeanMapping(unmappedTargetPolicy = ReportingPolicy.IGNORE)
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "user", ignore = true)
     @Mapping(target = "defaultAddress", ignore = true)
     void updateEntityFromRequest(AddressRequest request, @MappingTarget Address address);
 }

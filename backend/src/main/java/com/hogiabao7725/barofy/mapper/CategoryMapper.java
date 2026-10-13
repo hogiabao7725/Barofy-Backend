@@ -11,10 +11,8 @@ import org.mapstruct.MappingTarget;
 @Mapper(componentModel = "spring")
 public interface CategoryMapper {
 
-    @Mapping(target = "imageUrl", source = "imageUrl")
     CategorySummaryResponse toSummaryResponse(Category category, String imageUrl);
 
-    @Mapping(target = "imageUrl", source = "imageUrl")
     @Mapping(target = "isActive", source = "category.active")
     AdminCategoryDetailResponse toAdminDetailResponse(Category category, String imageUrl);
 

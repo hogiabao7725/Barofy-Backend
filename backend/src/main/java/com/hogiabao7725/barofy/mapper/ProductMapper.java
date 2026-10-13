@@ -33,20 +33,16 @@ public interface ProductMapper {
     @Mapping(target = "active", source = "isActive")
     void updateEntityFromRequest(AdminProductRequest request, @MappingTarget Product product);
 
-    @Mapping(target = "images", source = "images")
     @Mapping(target = "isActive", source = "product.active")
     AdminProductDetailResponse toAdminDetailResponse(
             Product product,
             List<ProductImageResponse> images
     );
 
-    @Mapping(target = "imageUrl", source = "imageUrl")
     @Mapping(target = "isActive", source = "product.active")
     AdminProductSummaryResponse toAdminSummaryResponse(Product product, String imageUrl);
 
-    @Mapping(target = "imageUrl", source = "imageUrl")
     ProductSummaryResponse toSummaryResponse(Product product, String imageUrl);
 
-    @Mapping(target = "imageUrls", source = "imageUrls")
     ProductDetailResponse toDetailResponse(Product product, List<String> imageUrls);
 }
