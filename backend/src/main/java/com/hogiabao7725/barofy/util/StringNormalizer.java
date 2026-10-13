@@ -12,4 +12,9 @@ public class StringNormalizer {
         String normalized = value.strip();
         return normalized.isEmpty() ? null : normalized;
     }
+
+    public static String trimToLowerNull(String value) {
+        String normalized = trimToNull(value);
+        return normalized != null ? normalized.toLowerCase() : null;
+    }
 }
