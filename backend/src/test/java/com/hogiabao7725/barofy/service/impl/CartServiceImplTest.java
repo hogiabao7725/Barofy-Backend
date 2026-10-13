@@ -187,7 +187,7 @@ class CartServiceImplTest {
             // Assert
             assertThat(response).isNotNull();
             assertThat(existingItem.getQuantity()).isEqualTo(5);
-            verify(cartItemRepository).save(existingItem);
+            verify(cartItemRepository, never()).save(any(CartItem.class));
         }
 
         @Test
@@ -375,7 +375,7 @@ class CartServiceImplTest {
             assertThat(response.totalQuantity()).isEqualTo(5);
             assertThat(response.totalPrice()).isEqualByComparingTo(new BigDecimal("12500000"));
 
-            verify(cartItemRepository).save(existingItem);
+            verify(cartItemRepository, never()).save(any(CartItem.class));
         }
 
         @Test

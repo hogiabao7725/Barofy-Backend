@@ -74,7 +74,6 @@ public class CartServiceImpl implements CartService {
                             int targetQuantity = existingItem.getQuantity() + request.quantity();
                             validateQuantity(targetQuantity, product.getStock());
                             existingItem.increaseQuantity(request.quantity());
-                            cartItemRepository.save(existingItem);
                         },
                         () -> {
                             validateQuantity(request.quantity(), product.getStock());
@@ -102,7 +101,6 @@ public class CartServiceImpl implements CartService {
         validateQuantity(request.quantity(), item.getProduct().getStock());
 
         item.updateQuantity(request.quantity());
-        cartItemRepository.save(item);
 
         return buildCartResponse(cart.getId());
     }
@@ -129,7 +127,7 @@ public class CartServiceImpl implements CartService {
 
         cartItemRepository.deleteAllByCartId(cart.getId());
 
-        return cartMapper.toCartResponse(cart.getId(), 0, BigDecimal.ZERO, List.of());
+        return new CartResponse(cart.getId(), 0, BigDecimal.ZERO, List.of());
     }
 
     private void validateQuantity(int quantity, int stock) {
@@ -157,7 +155,7 @@ public class CartServiceImpl implements CartService {
             itemResponses.add(response);
         }
 
-        return cartMapper.toCartResponse(cartId, totalQuantity, totalPrice, itemResponses);
+        return new CartResponse(cartId, totalQuantity, totalPrice, itemResponses);
     }
 
     private CartItemResponse toItemResponse(CartItem item) {
@@ -171,7 +169,7 @@ public class CartServiceImpl implements CartService {
         String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
         CartProductResponse productResponse = cartMapper.toProductResponse(product, imageUrl);
 
-        return cartMapper.toItemResponse(item, productResponse, subtotal, isAvailable);
+        return new CartItemResponse(item.getId(), item.getQuantity(), subtotal, isAvailable, productResponse);
     }
 
     @Override
