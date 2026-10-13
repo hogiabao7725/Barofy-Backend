@@ -14,7 +14,7 @@ import java.util.UUID;
 public interface ProductRepository extends JpaRepository<Product, UUID> {
 
     @EntityGraph(attributePaths = {"category"})
-    List<Product> findAllByOrderByUpdatedAtDesc();
+    List<Product> findAllByOrderByCreatedAtDesc();
 
     @EntityGraph(attributePaths = {"category"})
     List<Product> findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc();

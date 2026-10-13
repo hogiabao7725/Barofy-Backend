@@ -50,4 +50,4 @@ CREATE TABLE IF NOT EXISTS product_images (
 -- 3. Indexes for products
 CREATE INDEX IF NOT EXISTS idx_products_category_active ON products(category_id, is_active);
 CREATE INDEX IF NOT EXISTS idx_products_active_created_at ON products(created_at DESC) WHERE is_active = TRUE;
-CREATE INDEX IF NOT EXISTS idx_products_updated_at ON products(updated_at DESC);
+CREATE INDEX IF NOT EXISTS idx_products_created_at ON products(created_at DESC);

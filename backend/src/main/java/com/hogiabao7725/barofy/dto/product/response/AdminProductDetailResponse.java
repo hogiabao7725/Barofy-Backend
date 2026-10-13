@@ -1,6 +1,5 @@
 package com.hogiabao7725.barofy.dto.product.response;
 
-import com.hogiabao7725.barofy.dto.category.response.CategoryBriefResponse;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
@@ -10,7 +9,7 @@ public record AdminProductDetailResponse(
         UUID id,
         String name,
         String description,
-        CategoryBriefResponse category,
+        ProductCategoryResponse category,
         BigDecimal price,
         Integer stock,
         List<ProductImageResponse> images,
