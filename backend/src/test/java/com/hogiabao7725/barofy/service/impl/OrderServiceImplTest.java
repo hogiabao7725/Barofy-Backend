@@ -40,6 +40,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -489,6 +490,103 @@ class OrderServiceImplTest {
             assertThat(summary2.pricing().totalAmount()).isEqualByComparingTo("565000");
 
             // Assert zero calls to orderItemRepository
+            verifyNoInteractions(orderItemRepository);
+        }
+    }
+
+    @Nested
+    @DisplayName("getOrderDetail() - GET /api/orders/{id}")
+    class GetOrderDetailTests {
+
+        @Test
+        @DisplayName("Should return order detail successfully when order exists and belongs to user")
+        void shouldReturnOrderDetailSuccessfully_whenOrderExistsAndBelongsToUser() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-20261014-ABCDEF")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .confirmedAt(Instant.now())
+                    .shippingFullName("Hồ Gia Bảo")
+                    .shippingPhoneNumber("+84901234567")
+                    .shippingStreetAddress("123 Nguyễn Huệ")
+                    .shippingWard("Phường Bến Nghé")
+                    .shippingState("Quận 1")
+                    .shippingCity("TP.HCM")
+                    .shippingZipCode("70000")
+                    .subtotalAmount(new BigDecimal("5000000"))
+                    .shippingFee(BigDecimal.ZERO)
+                    .taxAmount(new BigDecimal("350000"))
+                    .totalAmount(new BigDecimal("5350000"))
+                    .totalItems(1)
+                    .firstItemName("Tai nghe không dây")
+                    .firstItemImage("products/headphones.jpg")
+                    .build();
+
+            OrderItem item = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order)
+                    .product(sampleProduct)
+                    .productName("Tai nghe không dây")
+                    .price(new BigDecimal("2500000"))
+                    .quantity(2)
+                    .subtotal(new BigDecimal("5000000"))
+                    .productImage("products/headphones.jpg")
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item));
+            when(objectStorageService.getPublicUrl("products/headphones.jpg"))
+                    .thenReturn("https://cdn.example.com/products/headphones.jpg");
+
+            // Act
+            OrderDetailResponse response = orderService.getOrderDetail(userId, orderId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(orderId);
+            assertThat(response.orderNumber()).isEqualTo("ORD-20261014-ABCDEF");
+            assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(response.hasReviewed()).isFalse();
+
+            // Shipping Address Section
+            assertThat(response.shippingAddress().fullName()).isEqualTo("Hồ Gia Bảo");
+            assertThat(response.shippingAddress().streetAddress()).isEqualTo("123 Nguyễn Huệ");
+
+            // Pricing Section
+            assertThat(response.pricing().subtotalAmount()).isEqualByComparingTo("5000000");
+            assertThat(response.pricing().shippingFee()).isEqualByComparingTo("0");
+            assertThat(response.pricing().taxAmount()).isEqualByComparingTo("350000");
+            assertThat(response.pricing().totalAmount()).isEqualByComparingTo("5350000");
+
+            // Payment Section
+            assertThat(response.payment().method()).isEqualTo(PaymentMethod.STRIPE);
+            assertThat(response.payment().status()).isEqualTo(PaymentStatus.PAID);
+
+            // Items Section
+            assertThat(response.items()).hasSize(1);
+            assertThat(response.items().getFirst().productName()).isEqualTo("Tai nghe không dây");
+            assertThat(response.items().getFirst().quantity()).isEqualTo(2);
+            assertThat(response.items().getFirst().subtotal()).isEqualByComparingTo("5000000");
+            assertThat(response.items().getFirst().productImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order not found or belongs to another user (IDOR prevention)")
+        void shouldThrowException_whenOrderNotFoundOrBelongsToAnotherUser() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.getOrderDetail(userId, orderId))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
             verifyNoInteractions(orderItemRepository);
         }
     }

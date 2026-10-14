@@ -102,6 +102,23 @@ public class OrderServiceImpl implements OrderService {
                 .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public OrderDetailResponse getOrderDetail(UUID userId, UUID orderId) {
+        Order order = orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
+        List<OrderItemResponse> itemResponses = items.stream()
+                .map(item -> orderMapper.toItemResponse(
+                        item,
+                        objectStorageService.getPublicUrl(item.getProductImage())
+                ))
+                .toList();
+
+        return orderMapper.toDetailResponse(order, itemResponses, false);
+    }
+
     private BigDecimal deductStockAndComputeSubtotal(List<CartItem> items) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem item : items) {
