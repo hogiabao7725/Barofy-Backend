@@ -4,10 +4,8 @@ import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
-import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.CartService;
-import com.hogiabao7725.barofy.util.IdParser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -49,21 +47,19 @@ public class CartController {
     @PatchMapping("/items/{productId}")
     public ApiResponse<CartResponse> updateCartItemQuantity(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String productId,
+            @PathVariable UUID productId,
             @Valid @RequestBody UpdateCartItemRequest request
     ) {
-        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
-        CartResponse response = cartService.updateCartItemQuantity(principal.id(), parsedProductId, request);
+        CartResponse response = cartService.updateCartItemQuantity(principal.id(), productId, request);
         return ApiResponse.success("Cart item updated successfully", response);
     }
 
     @DeleteMapping("/items/{productId}")
     public ApiResponse<CartResponse> removeItemFromCart(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String productId
+            @PathVariable UUID productId
     ) {
-        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
-        CartResponse response = cartService.removeItemFromCart(principal.id(), parsedProductId);
+        CartResponse response = cartService.removeItemFromCart(principal.id(), productId);
         return ApiResponse.success("Item removed from cart successfully", response);
     }
 
