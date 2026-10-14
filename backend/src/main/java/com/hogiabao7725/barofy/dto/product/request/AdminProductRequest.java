@@ -10,6 +10,7 @@ import jakarta.validation.constraints.Size;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 public record AdminProductRequest(
         @NotBlank(message = "Product name must not be blank")
@@ -28,8 +29,8 @@ public record AdminProductRequest(
         @Min(value = 0, message = "Stock must be greater than or equal to {value}")
         Integer stock,
 
-        @NotBlank(message = "Category ID must not be blank")
-        String categoryId,
+        @NotNull(message = "Category ID is required")
+        UUID categoryId,
 
         @NotEmpty(message = "At least one image is required")
         @Size(max = 5, message = "Maximum {max} images allowed")
@@ -44,7 +45,6 @@ public record AdminProductRequest(
     public AdminProductRequest {
         name = StringNormalizer.trimToNull(name);
         description = StringNormalizer.trimToNull(description);
-        categoryId = StringNormalizer.trimToNull(categoryId);
         if (imageKeys != null) {
             imageKeys = imageKeys.stream()
                     .map(StringNormalizer::trimToNull)

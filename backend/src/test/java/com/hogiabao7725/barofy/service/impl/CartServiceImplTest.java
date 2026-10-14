@@ -124,7 +124,7 @@ class CartServiceImplTest {
         @DisplayName("Should successfully add a new item to cart")
         void addItemToCart_WhenNewItem_ShouldCreateCartItemAndReturnCartResponse() {
             // Arrange
-            AddToCartRequest request = new AddToCartRequest(productId.toString(), 2);
+            AddToCartRequest request = new AddToCartRequest(productId, 2);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
             when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);
@@ -162,7 +162,7 @@ class CartServiceImplTest {
         @DisplayName("Should accumulate quantity when item already exists in cart")
         void addItemToCart_WhenItemAlreadyExists_ShouldAccumulateQuantity() {
             // Arrange
-            AddToCartRequest request = new AddToCartRequest(productId.toString(), 3);
+            AddToCartRequest request = new AddToCartRequest(productId, 3);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
             when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);
@@ -194,7 +194,7 @@ class CartServiceImplTest {
         @DisplayName("Should throw CART_NOT_FOUND when cart does not exist for user")
         void addItemToCart_WhenCartDoesNotExist_ShouldThrowAppException() {
             // Arrange
-            AddToCartRequest request = new AddToCartRequest(productId.toString(), 1);
+            AddToCartRequest request = new AddToCartRequest(productId, 1);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
 
@@ -211,7 +211,7 @@ class CartServiceImplTest {
         @DisplayName("Should throw PRODUCT_NOT_FOUND when product is inactive or not found")
         void addItemToCart_WhenProductNotFound_ShouldThrowAppException() {
             // Arrange
-            AddToCartRequest request = new AddToCartRequest(productId.toString(), 1);
+            AddToCartRequest request = new AddToCartRequest(productId, 1);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
             when(productService.getActiveEntityById(productId))
@@ -230,7 +230,7 @@ class CartServiceImplTest {
         @DisplayName("Should throw CART_ITEM_MAX_QUANTITY_EXCEEDED when quantity exceeds 99")
         void addItemToCart_WhenQuantityExceeds99_ShouldThrowAppException() {
             // Arrange
-            AddToCartRequest request = new AddToCartRequest(productId.toString(), 10);
+            AddToCartRequest request = new AddToCartRequest(productId, 10);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
             when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);
@@ -259,7 +259,7 @@ class CartServiceImplTest {
         void addItemToCart_WhenStockInsufficient_ShouldThrowAppException() {
             // Arrange
             sampleProduct.setStock(5);
-            AddToCartRequest request = new AddToCartRequest(productId.toString(), 6);
+            AddToCartRequest request = new AddToCartRequest(productId, 6);
 
             when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
             when(productService.getActiveEntityById(productId)).thenReturn(sampleProduct);

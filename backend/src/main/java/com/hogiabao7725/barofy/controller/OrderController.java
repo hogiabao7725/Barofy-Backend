@@ -4,10 +4,8 @@ import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
-import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.OrderService;
-import com.hogiabao7725.barofy.util.IdParser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -52,20 +50,18 @@ public class OrderController {
     @GetMapping("/{id}")
     public ApiResponse<OrderDetailResponse> getOrderDetail(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String id
+            @PathVariable UUID id
     ) {
-        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
-        OrderDetailResponse response = orderService.getOrderDetail(principal.id(), orderId);
+        OrderDetailResponse response = orderService.getOrderDetail(principal.id(), id);
         return ApiResponse.success("Order retrieved successfully", response);
     }
 
     @PatchMapping("/{id}/cancel")
     public ApiResponse<OrderDetailResponse> cancelOrder(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String id
+            @PathVariable UUID id
     ) {
-        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
-        OrderDetailResponse response = orderService.cancelOrder(principal.id(), orderId);
+        OrderDetailResponse response = orderService.cancelOrder(principal.id(), id);
         return ApiResponse.success("Order cancelled successfully", response);
     }
 }

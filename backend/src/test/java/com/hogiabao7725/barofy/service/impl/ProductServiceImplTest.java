@@ -82,7 +82,7 @@ class ProductServiceImplTest {
                     "High quality sound",
                     new BigDecimal("2500000"),
                     50,
-                    categoryId.toString(),
+                    categoryId,
                     List.of("products/headphone-1.png", "products/headphone-2.png"),
                     true
             );
@@ -182,28 +182,6 @@ class ProductServiceImplTest {
         }
 
         @Test
-        @DisplayName("Should throw CATEGORY_NOT_FOUND when categoryId is an invalid UUID format")
-        void shouldThrowWhenCategoryIdIsInvalidUuidFormat() {
-            AdminProductRequest request = new AdminProductRequest(
-                    "Wireless Headphone",
-                    "High quality sound",
-                    new BigDecimal("2500000"),
-                    50,
-                    "invalid-uuid-format",
-                    List.of("products/headphone-1.png"),
-                    true
-            );
-
-            assertThatThrownBy(() -> productService.createProduct(request))
-                    .isInstanceOf(AppException.class)
-                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CATEGORY_NOT_FOUND);
-
-            verifyNoInteractions(categoryService);
-            verify(productRepository, never()).save(any());
-            verify(productImageRepository, never()).saveAll(any());
-        }
-
-        @Test
         @DisplayName("Should throw CATEGORY_NOT_FOUND when category does not exist in database")
         void shouldThrowWhenCategoryNotFoundInDatabase() {
             UUID categoryId = UUID.randomUUID();
@@ -212,7 +190,7 @@ class ProductServiceImplTest {
                     "High quality sound",
                     new BigDecimal("2500000"),
                     50,
-                    categoryId.toString(),
+                    categoryId,
                     List.of("products/headphone-1.png"),
                     true
             );
@@ -648,7 +626,7 @@ class ProductServiceImplTest {
                     "Updated Desc",
                     new BigDecimal("3000000"),
                     100,
-                    newCategoryId.toString(),
+                    newCategoryId,
                     List.of("products/new-img-1.png", "products/new-img-2.png"),
                     true
             );
@@ -709,7 +687,7 @@ class ProductServiceImplTest {
             UUID productId = UUID.randomUUID();
             AdminProductRequest request = new AdminProductRequest(
                     "Name", "Desc", BigDecimal.TEN, 5,
-                    UUID.randomUUID().toString(),
+                    UUID.randomUUID(),
                     List.of("products/img.png"), true
             );
 
@@ -734,7 +712,7 @@ class ProductServiceImplTest {
 
             AdminProductRequest request = new AdminProductRequest(
                     "Name", "Desc", BigDecimal.TEN, 5,
-                    categoryId.toString(),
+                    categoryId,
                     List.of("products/img.png"), true
             );
 

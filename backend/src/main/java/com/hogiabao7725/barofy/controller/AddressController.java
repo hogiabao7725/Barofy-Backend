@@ -3,10 +3,8 @@ package com.hogiabao7725.barofy.controller;
 import com.hogiabao7725.barofy.dto.address.request.AddressRequest;
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
-import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.AddressService;
-import com.hogiabao7725.barofy.util.IdParser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -51,10 +49,9 @@ public class AddressController {
     @GetMapping("/{id}")
     public ApiResponse<AddressResponse> getAddressById(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String id
+            @PathVariable UUID id
     ) {
-        UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
-        AddressResponse response = addressService.getAddressById(principal.id(), addressId);
+        AddressResponse response = addressService.getAddressById(principal.id(), id);
         return ApiResponse.success("Address retrieved successfully", response);
     }
 
@@ -71,31 +68,28 @@ public class AddressController {
     @PutMapping("/{id}")
     public ApiResponse<AddressResponse> updateAddress(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String id,
+            @PathVariable UUID id,
             @Valid @RequestBody AddressRequest request
     ) {
-        UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
-        AddressResponse response = addressService.updateAddress(principal.id(), addressId, request);
+        AddressResponse response = addressService.updateAddress(principal.id(), id, request);
         return ApiResponse.success("Address updated successfully", response);
     }
 
     @PatchMapping("/{id}/default")
     public ApiResponse<AddressResponse> setDefaultAddress(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String id
+            @PathVariable UUID id
     ) {
-        UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
-        AddressResponse response = addressService.setDefaultAddress(principal.id(), addressId);
+        AddressResponse response = addressService.setDefaultAddress(principal.id(), id);
         return ApiResponse.success("Address set as default successfully", response);
     }
 
     @DeleteMapping("/{id}")
     public ApiResponse<Void> deleteAddress(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String id
+            @PathVariable UUID id
     ) {
-        UUID addressId = IdParser.parseUuid(id, ErrorCode.ADDRESS_NOT_FOUND);
-        addressService.deleteAddress(principal.id(), addressId);
+        addressService.deleteAddress(principal.id(), id);
         return ApiResponse.success("Address deleted successfully");
     }
 }

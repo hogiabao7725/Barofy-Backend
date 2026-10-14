@@ -92,8 +92,7 @@ class OrderServiceImplTest {
     private UUID addressId;
     private UUID cartItemId;
     private UUID productId;
-    private String rawAddressId;
-    private List<String> rawCartItemIds;
+    private List<UUID> cartItemIds;
     private User sampleUser;
     private AddressResponse sampleAddress;
     private Product sampleProduct;
@@ -107,8 +106,7 @@ class OrderServiceImplTest {
         cartItemId = UUID.randomUUID();
         productId = UUID.randomUUID();
 
-        rawAddressId = addressId.toString();
-        rawCartItemIds = List.of(cartItemId.toString());
+        cartItemIds = List.of(cartItemId);
 
         sampleUser = User.builder()
                 .id(userId)
@@ -162,11 +160,10 @@ class OrderServiceImplTest {
         @DisplayName("Should create order successfully with 7 sections, deduct stock, and purge cart")
         void shouldCreateOrderSuccessfully() {
             // Arrange
-            List<UUID> cartItemUuids = List.of(cartItemId);
-            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+            CreateOrderRequest request = new CreateOrderRequest(addressId, PaymentMethod.STRIPE, cartItemIds);
 
             when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
-            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+            when(cartService.getCartItemsForCheckout(userId, cartItemIds)).thenReturn(List.of(sampleCartItem));
             when(userService.getReferenceById(userId)).thenReturn(sampleUser);
             when(objectStorageService.getPublicUrl("products/headphones.jpg"))
                     .thenReturn("https://cdn.example.com/products/headphones.jpg");
@@ -231,7 +228,7 @@ class OrderServiceImplTest {
 
             // Verifications
             verify(productService).deductStock(productId, 2);
-            verify(cartService).removePurchasedItems(userId, cartItemUuids);
+            verify(cartService).removePurchasedItems(userId, cartItemIds);
 
             ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
             verify(orderRepository).save(orderCaptor.capture());
@@ -262,8 +259,7 @@ class OrderServiceImplTest {
             CartItem item2 = CartItem.builder().id(cartItem2Id).product(p2).quantity(2).build();
 
             List<UUID> cartItemUuids = List.of(cartItem1Id, cartItem2Id);
-            List<String> rawIds = List.of(cartItem1Id.toString(), cartItem2Id.toString());
-            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.COD, rawIds);
+            CreateOrderRequest request = new CreateOrderRequest(addressId, PaymentMethod.COD, cartItemUuids);
 
             // Cart service returns list with largerId first
             when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
@@ -281,47 +277,14 @@ class OrderServiceImplTest {
         }
 
         @Test
-        @DisplayName("Should throw AppException when addressId is not a valid UUID")
-        void shouldThrowException_whenAddressIdIsInvalidUuid() {
-            // Arrange
-            CreateOrderRequest request = new CreateOrderRequest("invalid-uuid", PaymentMethod.STRIPE, rawCartItemIds);
-
-            // Act & Assert
-            assertThatThrownBy(() -> orderService.createOrder(userId, request))
-                    .isInstanceOf(AppException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND);
-
-            verify(addressService, never()).getAddressById(any(), any());
-            verify(cartService, never()).getCartItemsForCheckout(any(), any());
-        }
-
-        @Test
-        @DisplayName("Should throw AppException when cartItemId is not a valid UUID")
-        void shouldThrowException_whenCartItemIdIsInvalidUuid() {
-            // Arrange
-            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, List.of("invalid-cart-id"));
-
-            // Act & Assert
-            assertThatThrownBy(() -> orderService.createOrder(userId, request))
-                    .isInstanceOf(AppException.class)
-                    .extracting("errorCode")
-                    .isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND);
-
-            verify(addressService, never()).getAddressById(any(), any());
-            verify(cartService, never()).getCartItemsForCheckout(any(), any());
-        }
-
-        @Test
         @DisplayName("Should throw AppException when product is inactive")
         void shouldThrowException_whenProductIsInactive() {
             // Arrange
             sampleProduct.setActive(false);
-            List<UUID> cartItemUuids = List.of(cartItemId);
-            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+            CreateOrderRequest request = new CreateOrderRequest(addressId, PaymentMethod.STRIPE, cartItemIds);
 
             when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
-            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+            when(cartService.getCartItemsForCheckout(userId, cartItemIds)).thenReturn(List.of(sampleCartItem));
 
             // Act & Assert
             assertThatThrownBy(() -> orderService.createOrder(userId, request))
@@ -338,11 +301,10 @@ class OrderServiceImplTest {
         void shouldThrowException_whenCategoryIsInactive() {
             // Arrange
             sampleCategory.setActive(false);
-            List<UUID> cartItemUuids = List.of(cartItemId);
-            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+            CreateOrderRequest request = new CreateOrderRequest(addressId, PaymentMethod.STRIPE, cartItemIds);
 
             when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
-            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+            when(cartService.getCartItemsForCheckout(userId, cartItemIds)).thenReturn(List.of(sampleCartItem));
 
             // Act & Assert
             assertThatThrownBy(() -> orderService.createOrder(userId, request))
@@ -358,11 +320,10 @@ class OrderServiceImplTest {
         @DisplayName("Should propagate AppException when product stock is insufficient")
         void shouldPropagateException_whenProductStockIsInsufficient() {
             // Arrange
-            List<UUID> cartItemUuids = List.of(cartItemId);
-            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+            CreateOrderRequest request = new CreateOrderRequest(addressId, PaymentMethod.STRIPE, cartItemIds);
 
             when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
-            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+            when(cartService.getCartItemsForCheckout(userId, cartItemIds)).thenReturn(List.of(sampleCartItem));
 
             doThrow(new AppException(ErrorCode.INSUFFICIENT_STOCK))
                     .when(productService).deductStock(productId, 2);
@@ -381,7 +342,7 @@ class OrderServiceImplTest {
         @DisplayName("Should throw AppException when shipping address does not exist")
         void shouldThrowException_whenAddressNotFound() {
             // Arrange
-            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+            CreateOrderRequest request = new CreateOrderRequest(addressId, PaymentMethod.STRIPE, cartItemIds);
 
             when(addressService.getAddressById(userId, addressId))
                     .thenThrow(new AppException(ErrorCode.ADDRESS_NOT_FOUND));

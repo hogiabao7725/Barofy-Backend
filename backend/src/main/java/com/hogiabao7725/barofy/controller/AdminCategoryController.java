@@ -4,9 +4,7 @@ import com.hogiabao7725.barofy.dto.category.request.AdminCategoryRequest;
 import com.hogiabao7725.barofy.dto.category.request.UpdateCategoryStatusRequest;
 import com.hogiabao7725.barofy.dto.category.response.AdminCategoryDetailResponse;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
-import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.service.CategoryService;
-import com.hogiabao7725.barofy.util.IdParser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -39,9 +37,8 @@ public class AdminCategoryController {
     }
 
     @GetMapping("/{id}")
-    public ApiResponse<AdminCategoryDetailResponse> getCategoryById(@PathVariable String id) {
-        UUID categoryId = IdParser.parseUuid(id, ErrorCode.CATEGORY_NOT_FOUND);
-        AdminCategoryDetailResponse response = categoryService.getCategoryByIdForAdmin(categoryId);
+    public ApiResponse<AdminCategoryDetailResponse> getCategoryById(@PathVariable UUID id) {
+        AdminCategoryDetailResponse response = categoryService.getCategoryByIdForAdmin(id);
         return ApiResponse.success("Category detail fetched successfully", response);
     }
 
@@ -54,21 +51,19 @@ public class AdminCategoryController {
 
     @PutMapping("/{id}")
     public ApiResponse<AdminCategoryDetailResponse> updateCategory(
-            @PathVariable String id,
+            @PathVariable UUID id,
             @Valid @RequestBody AdminCategoryRequest request
     ) {
-        UUID categoryId = IdParser.parseUuid(id, ErrorCode.CATEGORY_NOT_FOUND);
-        AdminCategoryDetailResponse response = categoryService.updateCategory(categoryId, request);
+        AdminCategoryDetailResponse response = categoryService.updateCategory(id, request);
         return ApiResponse.success("Category updated successfully", response);
     }
 
     @PatchMapping("/{id}/status")
     public ApiResponse<AdminCategoryDetailResponse> updateCategoryStatus(
-            @PathVariable String id,
+            @PathVariable UUID id,
             @Valid @RequestBody UpdateCategoryStatusRequest request
     ) {
-        UUID categoryId = IdParser.parseUuid(id, ErrorCode.CATEGORY_NOT_FOUND);
-        AdminCategoryDetailResponse response = categoryService.updateCategoryStatus(categoryId, request.isActive());
+        AdminCategoryDetailResponse response = categoryService.updateCategoryStatus(id, request.isActive());
         return ApiResponse.success("Category status updated successfully", response);
     }
 }

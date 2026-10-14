@@ -3,10 +3,8 @@ package com.hogiabao7725.barofy.controller;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
-import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.WishlistService;
-import com.hogiabao7725.barofy.util.IdParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,30 +35,27 @@ public class WishlistController {
     @PostMapping("/{productId}")
     public ApiResponse<WishlistItemResponse> addToWishlist(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String productId
+            @PathVariable UUID productId
     ) {
-        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
-        WishlistItemResponse response = wishlistService.addToWishlist(principal.id(), parsedProductId);
+        WishlistItemResponse response = wishlistService.addToWishlist(principal.id(), productId);
         return ApiResponse.success("Product added to wishlist successfully", response);
     }
 
     @GetMapping("/{productId}/check")
     public ApiResponse<WishlistCheckResponse> checkWishlist(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String productId
+            @PathVariable UUID productId
     ) {
-        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
-        WishlistCheckResponse response = wishlistService.checkWishlist(principal.id(), parsedProductId);
+        WishlistCheckResponse response = wishlistService.checkWishlist(principal.id(), productId);
         return ApiResponse.success("Wishlist status checked successfully", response);
     }
 
     @DeleteMapping("/{productId}")
     public ApiResponse<Void> removeFromWishlist(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable String productId
+            @PathVariable UUID productId
     ) {
-        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
-        wishlistService.removeFromWishlist(principal.id(), parsedProductId);
+        wishlistService.removeFromWishlist(principal.id(), productId);
         return ApiResponse.success("Product removed from wishlist successfully");
     }
 
