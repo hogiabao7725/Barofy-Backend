@@ -64,12 +64,12 @@ public class AdminProductController {
     }
 
     @PatchMapping("/{id}/status")
-    public ApiResponse<AdminProductDetailResponse> updateProductStatus(
+    public ApiResponse<AdminProductSummaryResponse> updateProductStatus(
             @PathVariable String id,
             @Valid @RequestBody UpdateProductStatusRequest request
     ) {
         UUID productId = IdParser.parseUuid(id, ErrorCode.PRODUCT_NOT_FOUND);
-        AdminProductDetailResponse response = productService.updateProductStatus(productId, request.isActive());
+        AdminProductSummaryResponse response = productService.updateProductStatus(productId, request.isActive());
         return ApiResponse.success("Product status updated successfully", response);
     }
 }

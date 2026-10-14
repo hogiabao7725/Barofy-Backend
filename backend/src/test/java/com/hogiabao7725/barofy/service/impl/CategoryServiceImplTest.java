@@ -195,7 +195,7 @@ class CategoryServiceImplTest {
                     id2, "Old Category", null, "Archived", false, now, now
             );
 
-            when(categoryRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(List.of(cat1, cat2));
+            when(categoryRepository.findAllByOrderByNameAsc()).thenReturn(List.of(cat1, cat2));
             when(objectStorageService.getPublicUrl("categories/fashion.png")).thenReturn("https://cdn.example.com/fashion.png");
             when(objectStorageService.getPublicUrl(null)).thenReturn(null);
 
@@ -210,7 +210,7 @@ class CategoryServiceImplTest {
             assertThat(result.get(1).name()).isEqualTo("Old Category");
             assertThat(result.get(1).isActive()).isFalse();
 
-            verify(categoryRepository, times(1)).findAllByOrderByUpdatedAtDesc();
+            verify(categoryRepository, times(1)).findAllByOrderByNameAsc();
             verify(objectStorageService, times(1)).getPublicUrl("categories/fashion.png");
             verify(objectStorageService, times(1)).getPublicUrl(null);
             verify(categoryMapper, times(1)).toAdminDetailResponse(cat1, "https://cdn.example.com/fashion.png");
@@ -220,12 +220,12 @@ class CategoryServiceImplTest {
         @Test
         @DisplayName("Should return empty list when no categories exist in database")
         void shouldReturnEmptyListWhenNoCategoriesExist() {
-            when(categoryRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(Collections.emptyList());
+            when(categoryRepository.findAllByOrderByNameAsc()).thenReturn(Collections.emptyList());
 
             List<AdminCategoryDetailResponse> result = categoryService.getAllCategoriesForAdmin();
 
             assertThat(result).isEmpty();
-            verify(categoryRepository, times(1)).findAllByOrderByUpdatedAtDesc();
+            verify(categoryRepository, times(1)).findAllByOrderByNameAsc();
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(categoryMapper);
         }
@@ -437,7 +437,6 @@ class CategoryServiceImplTest {
                 existingCategory.setActive(request.isActive());
                 return null;
             }).when(categoryMapper).updateEntityFromRequest(request, existingCategory);
-            when(categoryRepository.save(existingCategory)).thenReturn(existingCategory);
             when(objectStorageService.getPublicUrl("categories/new-fashion.png")).thenReturn("https://cdn.example.com/new-fashion.png");
             when(categoryMapper.toAdminDetailResponse(existingCategory, "https://cdn.example.com/new-fashion.png")).thenReturn(expectedResponse);
 
@@ -452,7 +451,7 @@ class CategoryServiceImplTest {
             verify(categoryRepository, times(1)).findById(categoryId);
             verify(categoryRepository, never()).existsByNameIgnoreCaseAndIdNot(any(), any());
             verify(categoryMapper, times(1)).updateEntityFromRequest(request, existingCategory);
-            verify(categoryRepository, times(1)).save(existingCategory);
+            verify(categoryRepository, never()).save(any());
             verify(objectStorageService, times(1)).getPublicUrl("categories/new-fashion.png");
             verify(categoryMapper, times(1)).toAdminDetailResponse(existingCategory, "https://cdn.example.com/new-fashion.png");
         }
@@ -492,7 +491,6 @@ class CategoryServiceImplTest {
                 existingCategory.setActive(request.isActive());
                 return null;
             }).when(categoryMapper).updateEntityFromRequest(request, existingCategory);
-            when(categoryRepository.save(existingCategory)).thenReturn(existingCategory);
             when(objectStorageService.getPublicUrl("categories/fashion.png")).thenReturn("https://cdn.example.com/fashion.png");
             when(categoryMapper.toAdminDetailResponse(existingCategory, "https://cdn.example.com/fashion.png")).thenReturn(expectedResponse);
 
@@ -505,7 +503,7 @@ class CategoryServiceImplTest {
             verify(categoryRepository, times(1)).findById(categoryId);
             verify(categoryRepository, times(1)).existsByNameIgnoreCaseAndIdNot("Trendy Fashion", categoryId);
             verify(categoryMapper, times(1)).updateEntityFromRequest(request, existingCategory);
-            verify(categoryRepository, times(1)).save(existingCategory);
+            verify(categoryRepository, never()).save(any());
         }
 
         @Test

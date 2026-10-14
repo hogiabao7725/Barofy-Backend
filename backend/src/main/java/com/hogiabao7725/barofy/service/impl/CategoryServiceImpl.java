@@ -51,7 +51,7 @@ public class CategoryServiceImpl implements CategoryService {
     @Override
     @Transactional(readOnly = true)
     public List<AdminCategoryDetailResponse> getAllCategoriesForAdmin() {
-        return categoryRepository.findAllByOrderByUpdatedAtDesc()
+        return categoryRepository.findAllByOrderByNameAsc()
                 .stream()
                 .map(category -> categoryMapper.toAdminDetailResponse(
                         category,
@@ -94,9 +94,8 @@ public class CategoryServiceImpl implements CategoryService {
         }
 
         categoryMapper.updateEntityFromRequest(request, category);
-        Category updatedCategory = categoryRepository.save(category);
-        String imageUrl = objectStorageService.getPublicUrl(updatedCategory.getImageKey());
-        return categoryMapper.toAdminDetailResponse(updatedCategory, imageUrl);
+        String imageUrl = objectStorageService.getPublicUrl(category.getImageKey());
+        return categoryMapper.toAdminDetailResponse(category, imageUrl);
     }
 
     @Override
@@ -114,11 +113,13 @@ public class CategoryServiceImpl implements CategoryService {
     // Internal Methods
 
     @Override
+    @Transactional(readOnly = true)
     public Optional<Category> findEntityById(UUID id) {
         return categoryRepository.findById(id);
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Category getEntityById(UUID id) {
         return findEntityById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.CATEGORY_NOT_FOUND));

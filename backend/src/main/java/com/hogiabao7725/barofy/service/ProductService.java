@@ -21,7 +21,7 @@ public interface ProductService {
 
     AdminProductDetailResponse updateProduct(UUID id, AdminProductRequest request);
 
-    AdminProductDetailResponse updateProductStatus(UUID id, boolean isActive);
+    AdminProductSummaryResponse updateProductStatus(UUID id, boolean isActive);
 
     List<ProductSummaryResponse> getActiveProducts();
 

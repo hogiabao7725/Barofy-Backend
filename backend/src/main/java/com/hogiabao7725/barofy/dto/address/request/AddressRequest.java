@@ -7,11 +7,11 @@ import jakarta.validation.constraints.Size;
 
 public record AddressRequest(
         @NotBlank(message = "Label must not be blank")
-        @Size(max = 50, message = "Label must not exceed 50 characters")
+        @Size(max = 50, message = "Label must not exceed {max} characters")
         String label,
 
         @NotBlank(message = "Full name must not be blank")
-        @Size(max = 100, message = "Full name must not exceed 100 characters")
+        @Size(max = 100, message = "Full name must not exceed {max} characters")
         String fullName,
 
         @NotBlank(message = "Phone number must not be blank")
@@ -19,22 +19,22 @@ public record AddressRequest(
         String phoneNumber,
 
         @NotBlank(message = "Street address must not be blank")
-        @Size(max = 255, message = "Street address must not exceed 255 characters")
+        @Size(max = 255, message = "Street address must not exceed {max} characters")
         String streetAddress,
 
         @NotBlank(message = "Ward must not be blank")
-        @Size(max = 100, message = "Ward must not exceed 100 characters")
+        @Size(max = 100, message = "Ward must not exceed {max} characters")
         String ward,
 
         @NotBlank(message = "State/District must not be blank")
-        @Size(max = 100, message = "State/District must not exceed 100 characters")
+        @Size(max = 100, message = "State/District must not exceed {max} characters")
         String state,
 
         @NotBlank(message = "City must not be blank")
-        @Size(max = 100, message = "City must not exceed 100 characters")
+        @Size(max = 100, message = "City must not exceed {max} characters")
         String city,
 
-        @Size(max = 20, message = "Zip code must not exceed 20 characters")
+        @Size(max = 20, message = "Zip code must not exceed {max} characters")
         String zipCode,
 
         Boolean isDefault

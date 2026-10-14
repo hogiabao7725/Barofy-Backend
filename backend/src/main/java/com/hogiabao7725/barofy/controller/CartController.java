@@ -52,7 +52,7 @@ public class CartController {
             @PathVariable String productId,
             @Valid @RequestBody UpdateCartItemRequest request
     ) {
-        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.INVALID_INPUT);
+        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
         CartResponse response = cartService.updateCartItemQuantity(principal.id(), parsedProductId, request);
         return ApiResponse.success("Cart item updated successfully", response);
     }
@@ -62,7 +62,7 @@ public class CartController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable String productId
     ) {
-        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.INVALID_INPUT);
+        UUID parsedProductId = IdParser.parseUuid(productId, ErrorCode.PRODUCT_NOT_FOUND);
         CartResponse response = cartService.removeItemFromCart(principal.id(), parsedProductId);
         return ApiResponse.success("Item removed from cart successfully", response);
     }

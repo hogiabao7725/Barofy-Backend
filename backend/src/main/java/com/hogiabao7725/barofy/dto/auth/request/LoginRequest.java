@@ -11,6 +11,6 @@ public record LoginRequest(
         String password
 ) {
     public LoginRequest {
-        email = email != null ? StringNormalizer.trimToNull(email).toLowerCase() : null;
+        email = StringNormalizer.trimToLowerNull(email);
     }
 }

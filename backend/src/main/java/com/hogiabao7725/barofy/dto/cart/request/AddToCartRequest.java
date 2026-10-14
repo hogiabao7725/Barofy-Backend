@@ -11,8 +11,8 @@ public record AddToCartRequest(
         String productId,
 
         @NotNull(message = "Quantity is required")
-        @Min(value = 1, message = "Quantity must be at least 1")
-        @Max(value = 99, message = "Quantity must not exceed 99")
+        @Min(value = 1, message = "Quantity must be at least {value}")
+        @Max(value = 99, message = "Quantity must not exceed {value}")
         Integer quantity
 ) {
     public AddToCartRequest {

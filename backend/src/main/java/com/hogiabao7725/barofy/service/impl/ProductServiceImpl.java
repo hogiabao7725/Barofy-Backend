@@ -60,7 +60,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional(readOnly = true)
     public List<AdminProductSummaryResponse> getAllProductsForAdmin() {
-        return productRepository.findAllByOrderByUpdatedAtDesc().stream()
+        return productRepository.findAllByOrderByCreatedAtDesc().stream()
                 .map(product -> productMapper.toAdminSummaryResponse(
                         product,
                         objectStorageService.getPublicUrl(product.getThumbnailKey())
@@ -132,16 +132,14 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional
-    public AdminProductDetailResponse updateProductStatus(UUID id, boolean isActive) {
+    public AdminProductSummaryResponse updateProductStatus(UUID id, boolean isActive) {
         Product product = productRepository.findWithCategoryById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
 
         product.setActive(isActive);
 
-        List<ProductImage> images = productImageRepository.findAllByProductIdOrderByPositionAsc(id);
-        List<ProductImageResponse> imageResponses = toImageResponses(images);
-
-        return productMapper.toAdminDetailResponse(product, imageResponses);
+        String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
+        return productMapper.toAdminSummaryResponse(product, imageUrl);
     }
 
     @Override

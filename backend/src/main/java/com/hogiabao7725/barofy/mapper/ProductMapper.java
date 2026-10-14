@@ -6,6 +6,8 @@ import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductImageResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
+import com.hogiabao7725.barofy.dto.product.response.ProductCategoryResponse;
+import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
 import org.mapstruct.BeanMapping;
 import org.mapstruct.Mapper;
@@ -15,8 +17,10 @@ import org.mapstruct.ReportingPolicy;
 
 import java.util.List;
 
-@Mapper(componentModel = "spring", uses = {CategoryMapper.class})
+@Mapper(componentModel = "spring")
 public interface ProductMapper {
+
+    ProductCategoryResponse toCategoryResponse(Category category);
 
     @BeanMapping(unmappedTargetPolicy = ReportingPolicy.IGNORE)
     @Mapping(target = "active", source = "isActive")
@@ -29,23 +33,16 @@ public interface ProductMapper {
     @Mapping(target = "active", source = "isActive")
     void updateEntityFromRequest(AdminProductRequest request, @MappingTarget Product product);
 
-    @Mapping(target = "images", source = "images")
     @Mapping(target = "isActive", source = "product.active")
     AdminProductDetailResponse toAdminDetailResponse(
             Product product,
             List<ProductImageResponse> images
     );
 
-    @Mapping(target = "imageUrl", source = "imageUrl")
-    @Mapping(target = "category", source = "product.category")
     @Mapping(target = "isActive", source = "product.active")
     AdminProductSummaryResponse toAdminSummaryResponse(Product product, String imageUrl);
 
-    @Mapping(target = "imageUrl", source = "imageUrl")
-    @Mapping(target = "category", source = "product.category")
     ProductSummaryResponse toSummaryResponse(Product product, String imageUrl);
 
-    @Mapping(target = "imageUrls", source = "imageUrls")
-    @Mapping(target = "category", source = "product.category")
     ProductDetailResponse toDetailResponse(Product product, List<String> imageUrls);
 }

@@ -1,6 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
-import com.hogiabao7725.barofy.dto.category.response.CategoryBriefResponse;
+import com.hogiabao7725.barofy.dto.product.response.ProductCategoryResponse;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
@@ -115,7 +115,7 @@ class ProductServiceImplTest {
                             .build()
             );
 
-            CategoryBriefResponse categoryBrief = new CategoryBriefResponse(categoryId, "Electronics");
+            ProductCategoryResponse categoryBrief = new ProductCategoryResponse(categoryId, "Electronics");
             List<ProductImageResponse> imageResponses = List.of(
                     new ProductImageResponse("products/headphone-1.png", "https://cdn.example.com/products/headphone-1.png"),
                     new ProductImageResponse("products/headphone-2.png", "https://cdn.example.com/products/headphone-2.png")
@@ -247,18 +247,18 @@ class ProductServiceImplTest {
             Product prod2 = Product.builder().id(prodId2).name("Product 2").thumbnailKey("thumb2.png").category(category).build();
 
             AdminProductSummaryResponse response1 = new AdminProductSummaryResponse(
-                    prodId1, "Product 1", new CategoryBriefResponse(category.getId(), "Electronics"),
+                    prodId1, "Product 1", new ProductCategoryResponse(category.getId(), "Electronics"),
                     new BigDecimal("100"), 10, "https://cdn.example.com/thumb1.png",
                     true, BigDecimal.ZERO, 0, now, now
             );
 
             AdminProductSummaryResponse response2 = new AdminProductSummaryResponse(
-                    prodId2, "Product 2", new CategoryBriefResponse(category.getId(), "Electronics"),
+                    prodId2, "Product 2", new ProductCategoryResponse(category.getId(), "Electronics"),
                     new BigDecimal("200"), 20, "https://cdn.example.com/thumb2.png",
                     true, BigDecimal.ZERO, 0, now, now
             );
 
-            when(productRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(List.of(prod1, prod2));
+            when(productRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of(prod1, prod2));
             when(objectStorageService.getPublicUrl("thumb1.png")).thenReturn("https://cdn.example.com/thumb1.png");
             when(objectStorageService.getPublicUrl("thumb2.png")).thenReturn("https://cdn.example.com/thumb2.png");
 
@@ -273,19 +273,19 @@ class ProductServiceImplTest {
             assertThat(results.get(1).name()).isEqualTo("Product 2");
             assertThat(results.get(1).imageUrl()).isEqualTo("https://cdn.example.com/thumb2.png");
 
-            verify(productRepository, times(1)).findAllByOrderByUpdatedAtDesc();
+            verify(productRepository, times(1)).findAllByOrderByCreatedAtDesc();
             verifyNoInteractions(productImageRepository);
         }
 
         @Test
         @DisplayName("Should return empty list when no products exist without querying storage or mapper")
         void shouldReturnEmptyListWhenNoProductsExist() {
-            when(productRepository.findAllByOrderByUpdatedAtDesc()).thenReturn(List.of());
+            when(productRepository.findAllByOrderByCreatedAtDesc()).thenReturn(List.of());
 
             List<AdminProductSummaryResponse> results = productService.getAllProductsForAdmin();
 
             assertThat(results).isEmpty();
-            verify(productRepository, times(1)).findAllByOrderByUpdatedAtDesc();
+            verify(productRepository, times(1)).findAllByOrderByCreatedAtDesc();
             verifyNoInteractions(productImageRepository);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(productMapper);
@@ -332,7 +332,7 @@ class ProductServiceImplTest {
                     .totalReviews(10)
                     .build();
 
-            CategoryBriefResponse categoryBrief = new CategoryBriefResponse(category.getId(), "Electronics");
+            ProductCategoryResponse categoryBrief = new ProductCategoryResponse(category.getId(), "Electronics");
 
             ProductSummaryResponse res1 = new ProductSummaryResponse(
                     prodId1, "Headphone", categoryBrief, new BigDecimal("2500000"), 50,
@@ -429,7 +429,7 @@ class ProductServiceImplTest {
                     productId,
                     "Wireless Headphone",
                     "Premium sound",
-                    new CategoryBriefResponse(categoryId, "Electronics"),
+                    new ProductCategoryResponse(categoryId, "Electronics"),
                     new BigDecimal("2500000"),
                     30,
                     imageUrls,
@@ -570,7 +570,7 @@ class ProductServiceImplTest {
                     productId,
                     "Wireless Headphone",
                     "Premium sound",
-                    new CategoryBriefResponse(category.getId(), "Electronics"),
+                    new ProductCategoryResponse(category.getId(), "Electronics"),
                     new BigDecimal("2500000"),
                     30,
                     imageResponses,
@@ -667,7 +667,7 @@ class ProductServiceImplTest {
                     productId,
                     "Updated Name",
                     "Updated Desc",
-                    new CategoryBriefResponse(newCategoryId, "New Cat"),
+                    new ProductCategoryResponse(newCategoryId, "New Cat"),
                     new BigDecimal("3000000"),
                     100,
                     imageResponses,
@@ -780,25 +780,13 @@ class ProductServiceImplTest {
                     .active(true)
                     .build();
 
-            ProductImage image = ProductImage.builder()
-                    .id(UUID.randomUUID())
-                    .product(existingProduct)
-                    .imageKey("products/img-1.png")
-                    .position(0)
-                    .build();
-
-            List<ProductImageResponse> imageResponses = List.of(
-                    new ProductImageResponse("products/img-1.png", "https://cdn.example.com/img-1.png")
-            );
-
-            AdminProductDetailResponse expectedResponse = new AdminProductDetailResponse(
+            AdminProductSummaryResponse expectedResponse = new AdminProductSummaryResponse(
                     productId,
                     "Headphone",
-                    "Desc",
-                    new CategoryBriefResponse(categoryId, "Electronics"),
+                    new ProductCategoryResponse(categoryId, "Electronics"),
                     new BigDecimal("2500000"),
                     50,
-                    imageResponses,
+                    "https://cdn.example.com/img-1.png",
                     false,
                     BigDecimal.ZERO,
                     0,
@@ -807,11 +795,10 @@ class ProductServiceImplTest {
             );
 
             when(productRepository.findWithCategoryById(productId)).thenReturn(Optional.of(existingProduct));
-            when(productImageRepository.findAllByProductIdOrderByPositionAsc(productId)).thenReturn(List.of(image));
             when(objectStorageService.getPublicUrl("products/img-1.png")).thenReturn("https://cdn.example.com/img-1.png");
-            when(productMapper.toAdminDetailResponse(existingProduct, imageResponses)).thenReturn(expectedResponse);
+            when(productMapper.toAdminSummaryResponse(existingProduct, "https://cdn.example.com/img-1.png")).thenReturn(expectedResponse);
 
-            AdminProductDetailResponse actualResponse = productService.updateProductStatus(productId, false);
+            AdminProductSummaryResponse actualResponse = productService.updateProductStatus(productId, false);
 
             assertThat(actualResponse).isNotNull();
             assertThat(actualResponse.id()).isEqualTo(productId);
@@ -820,8 +807,8 @@ class ProductServiceImplTest {
 
             verify(productRepository, times(1)).findWithCategoryById(productId);
             verify(productRepository, never()).save(any());
-            verify(productImageRepository, times(1)).findAllByProductIdOrderByPositionAsc(productId);
-            verify(productMapper, times(1)).toAdminDetailResponse(existingProduct, imageResponses);
+            verifyNoInteractions(productImageRepository);
+            verify(productMapper, times(1)).toAdminSummaryResponse(existingProduct, "https://cdn.example.com/img-1.png");
         }
 
         @Test
@@ -847,25 +834,13 @@ class ProductServiceImplTest {
                     .active(false)
                     .build();
 
-            ProductImage image = ProductImage.builder()
-                    .id(UUID.randomUUID())
-                    .product(existingProduct)
-                    .imageKey("products/img-1.png")
-                    .position(0)
-                    .build();
-
-            List<ProductImageResponse> imageResponses = List.of(
-                    new ProductImageResponse("products/img-1.png", "https://cdn.example.com/img-1.png")
-            );
-
-            AdminProductDetailResponse expectedResponse = new AdminProductDetailResponse(
+            AdminProductSummaryResponse expectedResponse = new AdminProductSummaryResponse(
                     productId,
                     "Headphone",
-                    "Desc",
-                    new CategoryBriefResponse(categoryId, "Electronics"),
+                    new ProductCategoryResponse(categoryId, "Electronics"),
                     new BigDecimal("2500000"),
                     50,
-                    imageResponses,
+                    "https://cdn.example.com/img-1.png",
                     false,
                     BigDecimal.ZERO,
                     0,
@@ -874,19 +849,18 @@ class ProductServiceImplTest {
             );
 
             when(productRepository.findWithCategoryById(productId)).thenReturn(Optional.of(existingProduct));
-            when(productImageRepository.findAllByProductIdOrderByPositionAsc(productId)).thenReturn(List.of(image));
             when(objectStorageService.getPublicUrl("products/img-1.png")).thenReturn("https://cdn.example.com/img-1.png");
-            when(productMapper.toAdminDetailResponse(existingProduct, imageResponses)).thenReturn(expectedResponse);
+            when(productMapper.toAdminSummaryResponse(existingProduct, "https://cdn.example.com/img-1.png")).thenReturn(expectedResponse);
 
-            AdminProductDetailResponse actualResponse = productService.updateProductStatus(productId, false);
+            AdminProductSummaryResponse actualResponse = productService.updateProductStatus(productId, false);
 
             assertThat(actualResponse).isNotNull();
             assertThat(actualResponse.isActive()).isFalse();
 
             verify(productRepository, times(1)).findWithCategoryById(productId);
             verify(productRepository, never()).save(any());
-            verify(productImageRepository, times(1)).findAllByProductIdOrderByPositionAsc(productId);
-            verify(productMapper, times(1)).toAdminDetailResponse(existingProduct, imageResponses);
+            verifyNoInteractions(productImageRepository);
+            verify(productMapper, times(1)).toAdminSummaryResponse(existingProduct, "https://cdn.example.com/img-1.png");
         }
 
         @Test

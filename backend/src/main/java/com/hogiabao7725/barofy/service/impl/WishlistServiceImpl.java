@@ -83,6 +83,6 @@ public class WishlistServiceImpl implements WishlistService {
         String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
         boolean isAvailable = product.isActive() && product.getCategory().isActive();
         WishlistProductResponse productResponse = wishlistMapper.toProductResponse(product, imageUrl, isAvailable);
-        return wishlistMapper.toItemResponse(item, productResponse);
+        return new WishlistItemResponse(item.getId(), item.getCreatedAt(), productResponse);
     }
 }
