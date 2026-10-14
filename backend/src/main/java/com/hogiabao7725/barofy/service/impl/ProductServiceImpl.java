@@ -17,7 +17,6 @@ import com.hogiabao7725.barofy.repository.ProductRepository;
 import com.hogiabao7725.barofy.service.CategoryService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.ProductService;
-import com.hogiabao7725.barofy.util.IdParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,8 +38,7 @@ public class ProductServiceImpl implements ProductService {
     @Override
     @Transactional
     public AdminProductDetailResponse createProduct(AdminProductRequest request) {
-        UUID categoryId = IdParser.parseUuid(request.categoryId(), ErrorCode.CATEGORY_NOT_FOUND);
-        Category category = categoryService.getEntityById(categoryId);
+        Category category = categoryService.getEntityById(request.categoryId());
 
         String thumbnailKey = request.imageKeys().getFirst();
 
@@ -111,8 +109,7 @@ public class ProductServiceImpl implements ProductService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
 
-        UUID categoryId = IdParser.parseUuid(request.categoryId(), ErrorCode.CATEGORY_NOT_FOUND);
-        Category category = categoryService.getEntityById(categoryId);
+        Category category = categoryService.getEntityById(request.categoryId());
 
         String thumbnailKey = request.imageKeys().getFirst();
 
