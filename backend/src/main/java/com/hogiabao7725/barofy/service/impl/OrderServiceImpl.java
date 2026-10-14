@@ -20,7 +20,6 @@ import com.hogiabao7725.barofy.mapper.OrderMapper;
 import com.hogiabao7725.barofy.repository.OrderItemRepository;
 import com.hogiabao7725.barofy.repository.OrderRepository;
 import com.hogiabao7725.barofy.service.*;
-import com.hogiabao7725.barofy.util.IdParser;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,30 +51,24 @@ public class OrderServiceImpl implements OrderService {
     @Override
     @Transactional
     public OrderDetailResponse createOrder(UUID userId, CreateOrderRequest request) {
-        // 1. Parse and validate input identifiers
-        UUID addressId = IdParser.parseUuid(request.addressId(), ErrorCode.ADDRESS_NOT_FOUND);
-        List<UUID> cartItemUuids = request.cartItemIds().stream()
-                .map(id -> IdParser.parseUuid(id, ErrorCode.CART_ITEM_NOT_FOUND))
-                .toList();
-
-        // 2. Fetch shipping address and checkout items sorted by Product ID (Global Lock Ordering)
-        AddressResponse address = addressService.getAddressById(userId, addressId);
-        List<CartItem> sortedItems = cartService.getCartItemsForCheckout(userId, cartItemUuids).stream()
+        // 1. Fetch shipping address and checkout items sorted by Product ID (Global Lock Ordering)
+        AddressResponse address = addressService.getAddressById(userId, request.addressId());
+        List<CartItem> sortedItems = cartService.getCartItemsForCheckout(userId, request.cartItemIds()).stream()
                 .sorted(Comparator.comparing(item -> item.getProduct().getId()))
                 .toList();
 
-        // 3. Validate availability, deduct stock atomically, and accumulate subtotal in a single pass
+        // 2. Validate availability, deduct stock atomically, and accumulate subtotal in a single pass
         BigDecimal subtotal = deductStockAndComputeSubtotal(sortedItems);
 
-        // 4. Calculate financial breakdown and persist parent Order
+        // 3. Calculate financial breakdown and persist parent Order
         OrderPricing pricing = orderPricingCalculator.calculate(subtotal);
         Order savedOrder = persistOrder(userId, request.paymentMethod(), pricing, address, sortedItems);
 
-        // 5. Persist OrderItem snapshots and remove purchased items from cart
+        // 4. Persist OrderItem snapshots and remove purchased items from cart
         List<OrderItem> savedItems = persistOrderItems(savedOrder, sortedItems);
-        cartService.removePurchasedItems(userId, cartItemUuids);
+        cartService.removePurchasedItems(userId, request.cartItemIds());
 
-        // 6. Map and return Section-Based response
+        // 5. Map and return Section-Based response
         List<OrderItemResponse> itemResponses = savedItems.stream()
                 .map(item -> orderMapper.toItemResponse(
                         item,
