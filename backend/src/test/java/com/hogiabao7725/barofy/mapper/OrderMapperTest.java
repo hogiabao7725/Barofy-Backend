@@ -2,12 +2,7 @@ package com.hogiabao7725.barofy.mapper;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.model.OrderPricing;
-import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderPaymentResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderPricingResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderTimelineResponse;
+import com.hogiabao7725.barofy.dto.order.response.*;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.entity.OrderItem;
 import com.hogiabao7725.barofy.entity.Product;
@@ -213,6 +208,60 @@ class OrderMapperTest {
             assertThat(response.quantity()).isEqualTo(3);
             assertThat(response.subtotal()).isEqualByComparingTo("1500000");
             assertThat(response.productImage()).isEqualTo(imageUrl);
+        }
+    }
+
+    @Nested
+    @DisplayName("toSummaryResponse()")
+    class ToSummaryResponseTests {
+
+        @Test
+        @DisplayName("Should map Order and OrderItemPreviewResponse to OrderSummaryResponse")
+        void toSummaryResponse_ShouldMapFieldsProperly() {
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-20261014-ABCDEF")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .subtotalAmount(new BigDecimal("1000000"))
+                    .shippingFee(new BigDecimal("15000"))
+                    .taxAmount(new BigDecimal("70000"))
+                    .totalAmount(new BigDecimal("1085000"))
+                    .build();
+
+            OrderItemPreviewResponse itemPreview = new OrderItemPreviewResponse(
+                    2,
+                    "Tai nghe Bluetooth",
+                    "https://cdn.example.com/headphones.jpg"
+            );
+
+            OrderSummaryResponse response = orderMapper.toSummaryResponse(order, itemPreview, false);
+
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(orderId);
+            assertThat(response.orderNumber()).isEqualTo("ORD-20261014-ABCDEF");
+            assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(response.hasReviewed()).isFalse();
+
+            // Preview Section
+            assertThat(response.itemPreview()).isNotNull();
+            assertThat(response.itemPreview().totalItems()).isEqualTo(2);
+            assertThat(response.itemPreview().firstItemName()).isEqualTo("Tai nghe Bluetooth");
+            assertThat(response.itemPreview().firstItemImage()).isEqualTo("https://cdn.example.com/headphones.jpg");
+
+            // Pricing Section
+            assertThat(response.pricing()).isNotNull();
+            assertThat(response.pricing().subtotalAmount()).isEqualByComparingTo("1000000");
+            assertThat(response.pricing().shippingFee()).isEqualByComparingTo("15000");
+            assertThat(response.pricing().taxAmount()).isEqualByComparingTo("70000");
+            assertThat(response.pricing().totalAmount()).isEqualByComparingTo("1085000");
+
+            // Payment Section
+            assertThat(response.payment()).isNotNull();
+            assertThat(response.payment().method()).isEqualTo(PaymentMethod.STRIPE);
+            assertThat(response.payment().status()).isEqualTo(PaymentStatus.PAID);
         }
     }
 }

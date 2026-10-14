@@ -97,6 +97,16 @@ public class Order extends BaseEntity {
     @Column(name = "shipping_zip_code", length = 20)
     private String shippingZipCode;
 
+    @Column(name = "total_items", nullable = false)
+    @Builder.Default
+    private Integer totalItems = 1;
+
+    @Column(name = "first_item_name", nullable = false)
+    private String firstItemName;
+
+    @Column(name = "first_item_image", nullable = false, length = 500)
+    private String firstItemImage;
+
     @Column(name = "confirmed_at")
     private Instant confirmedAt;
 

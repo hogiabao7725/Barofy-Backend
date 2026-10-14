@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.CartItem;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Order;
@@ -50,6 +51,7 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -237,6 +239,9 @@ class OrderServiceImplTest {
             assertThat(capturedOrder.getConfirmedAt()).isNotNull();
             assertThat(capturedOrder.getShippingFullName()).isEqualTo("Hồ Gia Bảo");
             assertThat(capturedOrder.getTotalAmount()).isEqualByComparingTo("5350000");
+            assertThat(capturedOrder.getTotalItems()).isEqualTo(1);
+            assertThat(capturedOrder.getFirstItemName()).isEqualTo("Tai nghe không dây");
+            assertThat(capturedOrder.getFirstItemImage()).isEqualTo("products/headphones.jpg");
         }
 
         @Test
@@ -389,6 +394,102 @@ class OrderServiceImplTest {
             verify(cartService, never()).getCartItemsForCheckout(any(), any());
             verify(productService, never()).deductStock(any(), anyInt());
             verify(orderRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("getMyOrders() - GET /api/orders")
+    class GetMyOrdersTests {
+
+        @Test
+        @DisplayName("Should return empty list when user has no orders")
+        void shouldReturnEmptyList_whenUserHasNoOrders() {
+            // Arrange
+            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
+
+            // Act
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+
+            // Assert
+            assertThat(result).isEmpty();
+            verify(orderRepository).findByUserIdOrderByCreatedAtDesc(userId);
+            verifyNoInteractions(orderItemRepository);
+        }
+
+        @Test
+        @DisplayName("Should return order summaries from order snapshot fields without querying order items")
+        void shouldReturnOrderSummaries_whenUserHasOrders() {
+            // Arrange
+            UUID order1Id = UUID.randomUUID();
+            UUID order2Id = UUID.randomUUID();
+
+            Order order1 = Order.builder()
+                    .id(order1Id)
+                    .orderNumber("ORD-20261014-111111")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .subtotalAmount(new BigDecimal("1000000"))
+                    .shippingFee(new BigDecimal("15000"))
+                    .taxAmount(new BigDecimal("70000"))
+                    .totalAmount(new BigDecimal("1085000"))
+                    .totalItems(2)
+                    .firstItemName("Tai nghe Bluetooth")
+                    .firstItemImage("products/headphones.jpg")
+                    .build();
+
+            Order order2 = Order.builder()
+                    .id(order2Id)
+                    .orderNumber("ORD-20261014-222222")
+                    .status(OrderStatus.DELIVERED)
+                    .paymentMethod(PaymentMethod.COD)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .subtotalAmount(new BigDecimal("500000"))
+                    .shippingFee(new BigDecimal("30000"))
+                    .taxAmount(new BigDecimal("35000"))
+                    .totalAmount(new BigDecimal("565000"))
+                    .totalItems(1)
+                    .firstItemName("Bàn phím cơ")
+                    .firstItemImage("products/keyboard.jpg")
+                    .build();
+
+            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId))
+                    .thenReturn(List.of(order1, order2));
+            when(objectStorageService.getPublicUrl("products/headphones.jpg"))
+                    .thenReturn("https://cdn.example.com/headphones.jpg");
+            when(objectStorageService.getPublicUrl("products/keyboard.jpg"))
+                    .thenReturn("https://cdn.example.com/keyboard.jpg");
+
+            // Act
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+
+            // Assert
+            assertThat(result).hasSize(2);
+
+            // Order 1 assertions
+            OrderSummaryResponse summary1 = result.get(0);
+            assertThat(summary1.id()).isEqualTo(order1Id);
+            assertThat(summary1.orderNumber()).isEqualTo("ORD-20261014-111111");
+            assertThat(summary1.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(summary1.hasReviewed()).isFalse();
+            assertThat(summary1.itemPreview().totalItems()).isEqualTo(2);
+            assertThat(summary1.itemPreview().firstItemName()).isEqualTo("Tai nghe Bluetooth");
+            assertThat(summary1.itemPreview().firstItemImage()).isEqualTo("https://cdn.example.com/headphones.jpg");
+            assertThat(summary1.pricing().totalAmount()).isEqualByComparingTo("1085000");
+
+            // Order 2 assertions
+            OrderSummaryResponse summary2 = result.get(1);
+            assertThat(summary2.id()).isEqualTo(order2Id);
+            assertThat(summary2.orderNumber()).isEqualTo("ORD-20261014-222222");
+            assertThat(summary2.status()).isEqualTo(OrderStatus.DELIVERED);
+            assertThat(summary2.hasReviewed()).isFalse();
+            assertThat(summary2.itemPreview().totalItems()).isEqualTo(1);
+            assertThat(summary2.itemPreview().firstItemName()).isEqualTo("Bàn phím cơ");
+            assertThat(summary2.itemPreview().firstItemImage()).isEqualTo("https://cdn.example.com/keyboard.jpg");
+            assertThat(summary2.pricing().totalAmount()).isEqualByComparingTo("565000");
+
+            // Assert zero calls to orderItemRepository
+            verifyNoInteractions(orderItemRepository);
         }
     }
 }

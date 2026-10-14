@@ -2,12 +2,7 @@ package com.hogiabao7725.barofy.mapper;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.model.OrderPricing;
-import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderPaymentResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderPricingResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
-import com.hogiabao7725.barofy.dto.order.response.OrderTimelineResponse;
+import com.hogiabao7725.barofy.dto.order.response.*;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.entity.OrderItem;
 import org.mapstruct.BeanMapping;
@@ -68,4 +63,15 @@ public interface OrderMapper {
     @Mapping(target = "payment", source = "order")
     @Mapping(target = "timeline", source = "order")
     OrderDetailResponse toDetailResponse(Order order, List<OrderItemResponse> items, boolean hasReviewed);
+
+    @Mapping(target = "id", source = "order.id")
+    @Mapping(target = "orderNumber", source = "order.orderNumber")
+    @Mapping(target = "status", source = "order.status")
+    @Mapping(target = "hasReviewed", source = "hasReviewed")
+    @Mapping(target = "itemPreview", source = "itemPreview")
+    @Mapping(target = "pricing", source = "order")
+    @Mapping(target = "payment", source = "order")
+    @Mapping(target = "createdAt", source = "order.createdAt")
+    @Mapping(target = "updatedAt", source = "order.updatedAt")
+    OrderSummaryResponse toSummaryResponse(Order order, OrderItemPreviewResponse itemPreview, boolean hasReviewed);
 }

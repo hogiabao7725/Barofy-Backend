@@ -4,7 +4,9 @@ import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.model.OrderPricing;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderItemPreviewResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.CartItem;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.entity.OrderItem;
@@ -67,7 +69,7 @@ public class OrderServiceImpl implements OrderService {
 
         // 4. Calculate financial breakdown and persist parent Order
         OrderPricing pricing = orderPricingCalculator.calculate(subtotal);
-        Order savedOrder = persistOrder(userId, request.paymentMethod(), pricing, address);
+        Order savedOrder = persistOrder(userId, request.paymentMethod(), pricing, address, sortedItems);
 
         // 5. Persist OrderItem snapshots and remove purchased items from cart
         List<OrderItem> savedItems = persistOrderItems(savedOrder, sortedItems);
@@ -82,6 +84,22 @@ public class OrderServiceImpl implements OrderService {
                 .toList();
 
         return orderMapper.toDetailResponse(savedOrder, itemResponses, false);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<OrderSummaryResponse> getMyOrders(UUID userId) {
+        List<Order> orders = orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+        return orders.stream()
+                .map(order -> {
+                    OrderItemPreviewResponse preview = new OrderItemPreviewResponse(
+                            order.getTotalItems(),
+                            order.getFirstItemName(),
+                            objectStorageService.getPublicUrl(order.getFirstItemImage())
+                    );
+                    return orderMapper.toSummaryResponse(order, preview, false);
+                })
+                .toList();
     }
 
     private BigDecimal deductStockAndComputeSubtotal(List<CartItem> items) {
@@ -104,8 +122,12 @@ public class OrderServiceImpl implements OrderService {
             UUID userId,
             PaymentMethod paymentMethod,
             OrderPricing pricing,
-            AddressResponse address
+            AddressResponse address,
+            List<CartItem> items
     ) {
+        CartItem firstItem = items.getFirst();
+        Product firstProduct = firstItem.getProduct();
+
         Order order = Order.builder()
                 .user(userService.getReferenceById(userId))
                 .orderNumber(generateOrderNumber())
@@ -113,6 +135,9 @@ public class OrderServiceImpl implements OrderService {
                 .paymentMethod(paymentMethod)
                 .paymentStatus(PaymentStatus.PAID)
                 .confirmedAt(Instant.now())
+                .totalItems(items.size())
+                .firstItemName(firstProduct.getName())
+                .firstItemImage(firstProduct.getThumbnailKey())
                 .build();
 
         orderMapper.copyPricing(order, pricing);
