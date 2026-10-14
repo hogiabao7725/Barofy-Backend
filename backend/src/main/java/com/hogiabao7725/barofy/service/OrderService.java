@@ -14,5 +14,7 @@ public interface OrderService {
     List<OrderSummaryResponse> getMyOrders(UUID userId);
 
     OrderDetailResponse getOrderDetail(UUID userId, UUID orderId);
+
+    OrderDetailResponse cancelOrder(UUID userId, UUID orderId);
 }
 

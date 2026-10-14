@@ -119,6 +119,37 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.toDetailResponse(order, itemResponses, false);
     }
 
+    @Override
+    @Transactional
+    public OrderDetailResponse cancelOrder(UUID userId, UUID orderId) {
+        Order order = orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+        if (!order.getStatus().canCancelByCustomer()) {
+            throw new AppException(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
+        }
+
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
+
+        // Global Lock Ordering: restore stock sorted by product ID ascending
+        items.stream()
+                .filter(item -> item.getProduct() != null)
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .forEach(item -> productService.restoreStock(item.getProduct().getId(), item.getQuantity()));
+
+        order.transitionTo(OrderStatus.CANCELLED);
+        Order savedOrder = orderRepository.save(order);
+
+        List<OrderItemResponse> itemResponses = items.stream()
+                .map(item -> orderMapper.toItemResponse(
+                        item,
+                        objectStorageService.getPublicUrl(item.getProductImage())
+                ))
+                .toList();
+
+        return orderMapper.toDetailResponse(savedOrder, itemResponses, false);
+    }
+
     private BigDecimal deductStockAndComputeSubtotal(List<CartItem> items) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem item : items) {

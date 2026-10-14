@@ -590,4 +590,147 @@ class OrderServiceImplTest {
             verifyNoInteractions(orderItemRepository);
         }
     }
+
+    @Nested
+    @DisplayName("cancelOrder() - PATCH /api/orders/{id}/cancel")
+    class CancelOrderTests {
+
+        @Test
+        @DisplayName("Should cancel confirmed order, restore stock in ascending productId order, and return updated detail")
+        void shouldCancelConfirmedOrderSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            UUID smallerProductId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            UUID largerProductId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+            Product p1 = Product.builder().id(largerProductId).name("Sản phẩm B").price(new BigDecimal("100000")).build();
+            Product p2 = Product.builder().id(smallerProductId).name("Sản phẩm A").price(new BigDecimal("200000")).build();
+
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-20261014-ABCDEF")
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentMethod(PaymentMethod.STRIPE)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .confirmedAt(Instant.now().minusSeconds(3600))
+                    .subtotalAmount(new BigDecimal("700000"))
+                    .shippingFee(new BigDecimal("30000"))
+                    .taxAmount(new BigDecimal("49000"))
+                    .totalAmount(new BigDecimal("779000"))
+                    .shippingFullName("Hồ Gia Bảo")
+                    .shippingPhoneNumber("+84901234567")
+                    .shippingStreetAddress("123 Nguyễn Huệ")
+                    .shippingWard("Phường Bến Nghé")
+                    .shippingState("Quận 1")
+                    .shippingCity("TP.HCM")
+                    .shippingZipCode("70000")
+                    .build();
+
+            // Items in reverse order (largerProductId first)
+            OrderItem item1 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order)
+                    .product(p1)
+                    .productName("Sản phẩm B")
+                    .quantity(1)
+                    .price(new BigDecimal("100000"))
+                    .subtotal(new BigDecimal("100000"))
+                    .productImage("products/b.jpg")
+                    .build();
+
+            OrderItem item2 = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order)
+                    .product(p2)
+                    .productName("Sản phẩm A")
+                    .quantity(3)
+                    .price(new BigDecimal("200000"))
+                    .subtotal(new BigDecimal("600000"))
+                    .productImage("products/a.jpg")
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item1, item2));
+            when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            OrderDetailResponse response = orderService.cancelOrder(userId, orderId);
+
+            // Assert: verify stock restored strictly in ascending order (smallerProductId -> largerProductId)
+            InOrder inOrder = inOrder(productService);
+            inOrder.verify(productService).restoreStock(smallerProductId, 3);
+            inOrder.verify(productService).restoreStock(largerProductId, 1);
+
+            // Verify order state
+            assertThat(response).isNotNull();
+            assertThat(response.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(response.timeline().cancelledAt()).isNotNull();
+
+            ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+            verify(orderRepository).save(orderCaptor.capture());
+            assertThat(orderCaptor.getValue().getStatus()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(orderCaptor.getValue().getCancelledAt()).isNotNull();
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order not found")
+        void shouldThrowException_whenOrderNotFound() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, orderId))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order is in SHIPPED status and customer cannot cancel")
+        void shouldThrowException_whenOrderIsShipped() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .status(OrderStatus.SHIPPED)
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, orderId))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
+
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when order is already CANCELLED")
+        void shouldThrowException_whenOrderAlreadyCancelled() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .status(OrderStatus.CANCELLED)
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.cancelOrder(userId, orderId))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
+
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+    }
 }
