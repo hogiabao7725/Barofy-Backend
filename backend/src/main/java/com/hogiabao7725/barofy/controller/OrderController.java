@@ -4,8 +4,10 @@ import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
+import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.OrderService;
+import com.hogiabao7725.barofy.util.IdParser;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -20,6 +22,7 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.UUID;
 
 @RestController
 @RequestMapping("/orders")
@@ -35,7 +38,7 @@ public class OrderController {
             @Valid @RequestBody CreateOrderRequest request
     ) {
         OrderDetailResponse response = orderService.createOrder(principal.id(), request);
-        return ApiResponse.success("Order placed successfully", response);
+        return ApiResponse.success("Order created successfully", response);
     }
 
     @GetMapping
@@ -51,7 +54,8 @@ public class OrderController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable String id
     ) {
-        OrderDetailResponse response = orderService.getOrderDetail(principal.id(), id);
+        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
+        OrderDetailResponse response = orderService.getOrderDetail(principal.id(), orderId);
         return ApiResponse.success("Order retrieved successfully", response);
     }
 
@@ -60,7 +64,8 @@ public class OrderController {
             @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable String id
     ) {
-        OrderDetailResponse response = orderService.cancelOrder(principal.id(), id);
+        UUID orderId = IdParser.parseUuid(id, ErrorCode.ORDER_NOT_FOUND);
+        OrderDetailResponse response = orderService.cancelOrder(principal.id(), orderId);
         return ApiResponse.success("Order cancelled successfully", response);
     }
 }

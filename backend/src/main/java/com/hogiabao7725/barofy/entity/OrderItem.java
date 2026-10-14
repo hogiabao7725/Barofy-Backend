@@ -63,14 +63,15 @@ public class OrderItem {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public static OrderItem createSnapshot(Order order, Product product, int quantity, BigDecimal subtotal) {
+    public static OrderItem createSnapshot(Order order, Product product, int quantity) {
+        BigDecimal itemSubtotal = product.getPrice().multiply(BigDecimal.valueOf(quantity));
         return OrderItem.builder()
                 .order(order)
                 .product(product)
                 .productName(product.getName())
                 .price(product.getPrice())
                 .quantity(quantity)
-                .subtotal(subtotal)
+                .subtotal(itemSubtotal)
                 .productImage(product.getThumbnailKey())
                 .build();
     }

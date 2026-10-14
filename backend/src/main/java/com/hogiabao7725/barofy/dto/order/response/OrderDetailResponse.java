@@ -1,11 +1,7 @@
 package com.hogiabao7725.barofy.dto.order.response;
 
 import com.hogiabao7725.barofy.enums.OrderStatus;
-import com.hogiabao7725.barofy.enums.PaymentMethod;
-import com.hogiabao7725.barofy.enums.PaymentStatus;
 
-import java.math.BigDecimal;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -13,18 +9,10 @@ public record OrderDetailResponse(
         UUID id,
         String orderNumber,
         OrderStatus status,
-        PaymentMethod paymentMethod,
-        PaymentStatus paymentStatus,
-        BigDecimal subtotalAmount,
-        BigDecimal shippingFee,
-        BigDecimal taxAmount,
-        BigDecimal totalAmount,
+        boolean hasReviewed,
         OrderShippingAddressResponse shippingAddress,
         List<OrderItemResponse> items,
-        boolean hasReviewed,
-        Instant confirmedAt,
-        Instant shippedAt,
-        Instant deliveredAt,
-        Instant cancelledAt,
-        Instant createdAt
+        OrderPricingResponse pricing,
+        OrderPaymentResponse payment,
+        OrderTimelineResponse timeline
 ) {}
