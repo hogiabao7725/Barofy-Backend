@@ -109,11 +109,6 @@ public class Order extends BaseEntity {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
-    public void cancel() {
-        this.status = OrderStatus.CANCELLED;
-        this.cancelledAt = Instant.now();
-    }
-
     public void transitionTo(OrderStatus newStatus) {
         if (!this.status.canTransitionTo(newStatus)) {
             throw new IllegalStateException("Cannot transition order from " + this.status + " to " + newStatus);

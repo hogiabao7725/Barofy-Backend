@@ -1,8 +1,394 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
+import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.entity.CartItem;
+import com.hogiabao7725.barofy.entity.Category;
+import com.hogiabao7725.barofy.entity.Order;
+import com.hogiabao7725.barofy.entity.OrderItem;
+import com.hogiabao7725.barofy.entity.Product;
+import com.hogiabao7725.barofy.entity.User;
+import com.hogiabao7725.barofy.enums.OrderStatus;
+import com.hogiabao7725.barofy.enums.PaymentMethod;
+import com.hogiabao7725.barofy.enums.PaymentStatus;
+import com.hogiabao7725.barofy.exception.AppException;
+import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.mapper.OrderMapper;
+import com.hogiabao7725.barofy.repository.OrderItemRepository;
+import com.hogiabao7725.barofy.repository.OrderRepository;
+import com.hogiabao7725.barofy.service.AddressService;
+import com.hogiabao7725.barofy.service.CartService;
+import com.hogiabao7725.barofy.service.ObjectStorageService;
+import com.hogiabao7725.barofy.service.OrderPricingCalculator;
+import com.hogiabao7725.barofy.service.ProductService;
+import com.hogiabao7725.barofy.service.UserService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mapstruct.factory.Mappers;
+import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyList;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderServiceImplTest {
+
+    @Mock
+    private OrderRepository orderRepository;
+
+    @Mock
+    private OrderItemRepository orderItemRepository;
+
+    @Mock
+    private AddressService addressService;
+
+    @Mock
+    private CartService cartService;
+
+    @Mock
+    private ProductService productService;
+
+    @Spy
+    private OrderPricingCalculator orderPricingCalculator = new OrderPricingCalculator();
+
+    @Mock
+    private UserService userService;
+
+    @Spy
+    private OrderMapper orderMapper = Mappers.getMapper(OrderMapper.class);
+
+    @Mock
+    private ObjectStorageService objectStorageService;
+
+    @InjectMocks
+    private OrderServiceImpl orderService;
+
+    private UUID userId;
+    private UUID addressId;
+    private UUID cartItemId;
+    private UUID productId;
+    private String rawAddressId;
+    private List<String> rawCartItemIds;
+    private User sampleUser;
+    private AddressResponse sampleAddress;
+    private Product sampleProduct;
+    private Category sampleCategory;
+    private CartItem sampleCartItem;
+
+    @BeforeEach
+    void setUp() {
+        userId = UUID.randomUUID();
+        addressId = UUID.randomUUID();
+        cartItemId = UUID.randomUUID();
+        productId = UUID.randomUUID();
+
+        rawAddressId = addressId.toString();
+        rawCartItemIds = List.of(cartItemId.toString());
+
+        sampleUser = User.builder()
+                .id(userId)
+                .email("buyer@example.com")
+                .name("Hồ Gia Bảo")
+                .build();
+
+        sampleAddress = new AddressResponse(
+                addressId,
+                "Nhà riêng",
+                "Hồ Gia Bảo",
+                "+84901234567",
+                "123 Nguyễn Huệ",
+                "Phường Bến Nghé",
+                "Quận 1",
+                "TP.HCM",
+                "70000",
+                true,
+                Instant.now(),
+                Instant.now()
+        );
+
+        sampleCategory = Category.builder()
+                .id(UUID.randomUUID())
+                .name("Electronics")
+                .active(true)
+                .build();
+
+        sampleProduct = Product.builder()
+                .id(productId)
+                .name("Tai nghe không dây")
+                .price(new BigDecimal("2500000"))
+                .stock(10)
+                .active(true)
+                .category(sampleCategory)
+                .thumbnailKey("products/headphones.jpg")
+                .build();
+
+        sampleCartItem = CartItem.builder()
+                .id(cartItemId)
+                .product(sampleProduct)
+                .quantity(2)
+                .build();
+    }
+
+    @Nested
+    @DisplayName("createOrder() - POST /api/orders")
+    class CreateOrderTests {
+
+        @Test
+        @DisplayName("Should create order successfully with 7 sections, deduct stock, and purge cart")
+        void shouldCreateOrderSuccessfully() {
+            // Arrange
+            List<UUID> cartItemUuids = List.of(cartItemId);
+            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+
+            when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
+            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+            when(userService.getReferenceById(userId)).thenReturn(sampleUser);
+            when(objectStorageService.getPublicUrl("products/headphones.jpg"))
+                    .thenReturn("https://cdn.example.com/products/headphones.jpg");
+
+            when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+                Order order = invocation.getArgument(0);
+                order.setId(UUID.randomUUID());
+                return order;
+            });
+
+            when(orderItemRepository.saveAll(anyList())).thenAnswer(invocation -> {
+                List<OrderItem> items = invocation.getArgument(0);
+                items.forEach(item -> item.setId(UUID.randomUUID()));
+                return items;
+            });
+
+            // Act
+            OrderDetailResponse response = orderService.createOrder(userId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isNotNull();
+            assertThat(response.orderNumber()).startsWith("ORD-");
+            assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(response.hasReviewed()).isFalse();
+
+            // 1. Shipping Address Section (Snapshot from AddressResponse)
+            assertThat(response.shippingAddress()).isNotNull();
+            assertThat(response.shippingAddress().fullName()).isEqualTo("Hồ Gia Bảo");
+            assertThat(response.shippingAddress().phoneNumber()).isEqualTo("+84901234567");
+            assertThat(response.shippingAddress().streetAddress()).isEqualTo("123 Nguyễn Huệ");
+            assertThat(response.shippingAddress().ward()).isEqualTo("Phường Bến Nghé");
+            assertThat(response.shippingAddress().state()).isEqualTo("Quận 1");
+            assertThat(response.shippingAddress().city()).isEqualTo("TP.HCM");
+            assertThat(response.shippingAddress().zipCode()).isEqualTo("70000");
+
+            // 2. Pricing Section: 2 * 2.500.000 = 5.000.000đ >= 2.000.000đ (Freeship 0đ, VAT 7% = 350.000đ)
+            assertThat(response.pricing()).isNotNull();
+            assertThat(response.pricing().subtotalAmount()).isEqualByComparingTo("5000000");
+            assertThat(response.pricing().shippingFee()).isEqualByComparingTo("0");
+            assertThat(response.pricing().taxAmount()).isEqualByComparingTo("350000");
+            assertThat(response.pricing().totalAmount()).isEqualByComparingTo("5350000");
+
+            // 3. Payment Section
+            assertThat(response.payment()).isNotNull();
+            assertThat(response.payment().method()).isEqualTo(PaymentMethod.STRIPE);
+            assertThat(response.payment().status()).isEqualTo(PaymentStatus.PAID);
+
+            // 4. Timeline Section
+            assertThat(response.timeline()).isNotNull();
+            assertThat(response.timeline().confirmedAt()).isNotNull();
+            assertThat(response.timeline().shippedAt()).isNull();
+
+            // 5. Items Section
+            assertThat(response.items()).hasSize(1);
+            assertThat(response.items().getFirst().productId()).isEqualTo(productId);
+            assertThat(response.items().getFirst().productName()).isEqualTo("Tai nghe không dây");
+            assertThat(response.items().getFirst().price()).isEqualByComparingTo("2500000");
+            assertThat(response.items().getFirst().quantity()).isEqualTo(2);
+            assertThat(response.items().getFirst().subtotal()).isEqualByComparingTo("5000000");
+            assertThat(response.items().getFirst().productImage()).isEqualTo("https://cdn.example.com/products/headphones.jpg");
+
+            // Verifications
+            verify(productService).deductStock(productId, 2);
+            verify(cartService).removePurchasedItems(userId, cartItemUuids);
+
+            ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+            verify(orderRepository).save(orderCaptor.capture());
+            Order capturedOrder = orderCaptor.getValue();
+            assertThat(capturedOrder.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(capturedOrder.getConfirmedAt()).isNotNull();
+            assertThat(capturedOrder.getShippingFullName()).isEqualTo("Hồ Gia Bảo");
+            assertThat(capturedOrder.getTotalAmount()).isEqualByComparingTo("5350000");
+        }
+
+        @Test
+        @DisplayName("Should deduct stock in ascending order of productId to prevent deadlock")
+        void shouldDeductStockInAscendingOrderOfProductIdToPreventDeadlock() {
+            // Arrange
+            UUID smallerId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            UUID largerId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+            Product p1 = Product.builder().id(largerId).name("Sản phẩm B").price(new BigDecimal("100000")).stock(10).active(true).build();
+            Product p2 = Product.builder().id(smallerId).name("Sản phẩm A").price(new BigDecimal("200000")).stock(10).active(true).build();
+
+            UUID cartItem1Id = UUID.randomUUID();
+            UUID cartItem2Id = UUID.randomUUID();
+
+            CartItem item1 = CartItem.builder().id(cartItem1Id).product(p1).quantity(1).build();
+            CartItem item2 = CartItem.builder().id(cartItem2Id).product(p2).quantity(2).build();
+
+            List<UUID> cartItemUuids = List.of(cartItem1Id, cartItem2Id);
+            List<String> rawIds = List.of(cartItem1Id.toString(), cartItem2Id.toString());
+            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.COD, rawIds);
+
+            // Cart service returns list with largerId first
+            when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
+            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(item1, item2));
+            when(userService.getReferenceById(userId)).thenReturn(sampleUser);
+            when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+            // Act
+            orderService.createOrder(userId, request);
+
+            // Assert: verify stock deduction executed strictly in ascending order (smallerId -> largerId)
+            InOrder inOrder = inOrder(productService);
+            inOrder.verify(productService).deductStock(smallerId, 2);
+            inOrder.verify(productService).deductStock(largerId, 1);
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when addressId is not a valid UUID")
+        void shouldThrowException_whenAddressIdIsInvalidUuid() {
+            // Arrange
+            CreateOrderRequest request = new CreateOrderRequest("invalid-uuid", PaymentMethod.STRIPE, rawCartItemIds);
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.createOrder(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND);
+
+            verify(addressService, never()).getAddressById(any(), any());
+            verify(cartService, never()).getCartItemsForCheckout(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when cartItemId is not a valid UUID")
+        void shouldThrowException_whenCartItemIdIsInvalidUuid() {
+            // Arrange
+            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, List.of("invalid-cart-id"));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.createOrder(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND);
+
+            verify(addressService, never()).getAddressById(any(), any());
+            verify(cartService, never()).getCartItemsForCheckout(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when product is inactive")
+        void shouldThrowException_whenProductIsInactive() {
+            // Arrange
+            sampleProduct.setActive(false);
+            List<UUID> cartItemUuids = List.of(cartItemId);
+            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+
+            when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
+            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.createOrder(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.PRODUCT_NOT_AVAILABLE);
+
+            verify(productService, never()).deductStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when product category is inactive")
+        void shouldThrowException_whenCategoryIsInactive() {
+            // Arrange
+            sampleCategory.setActive(false);
+            List<UUID> cartItemUuids = List.of(cartItemId);
+            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+
+            when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
+            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.createOrder(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.PRODUCT_NOT_AVAILABLE);
+
+            verify(productService, never()).deductStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should propagate AppException when product stock is insufficient")
+        void shouldPropagateException_whenProductStockIsInsufficient() {
+            // Arrange
+            List<UUID> cartItemUuids = List.of(cartItemId);
+            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+
+            when(addressService.getAddressById(userId, addressId)).thenReturn(sampleAddress);
+            when(cartService.getCartItemsForCheckout(userId, cartItemUuids)).thenReturn(List.of(sampleCartItem));
+
+            doThrow(new AppException(ErrorCode.INSUFFICIENT_STOCK))
+                    .when(productService).deductStock(productId, 2);
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.createOrder(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.INSUFFICIENT_STOCK);
+
+            verify(orderRepository, never()).save(any());
+            verify(cartService, never()).removePurchasedItems(any(), any());
+        }
+
+        @Test
+        @DisplayName("Should throw AppException when shipping address does not exist")
+        void shouldThrowException_whenAddressNotFound() {
+            // Arrange
+            CreateOrderRequest request = new CreateOrderRequest(rawAddressId, PaymentMethod.STRIPE, rawCartItemIds);
+
+            when(addressService.getAddressById(userId, addressId))
+                    .thenThrow(new AppException(ErrorCode.ADDRESS_NOT_FOUND));
+
+            // Act & Assert
+            assertThatThrownBy(() -> orderService.createOrder(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ADDRESS_NOT_FOUND);
+
+            verify(cartService, never()).getCartItemsForCheckout(any(), any());
+            verify(productService, never()).deductStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+    }
 }
