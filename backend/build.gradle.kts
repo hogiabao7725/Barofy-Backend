@@ -48,6 +48,9 @@ dependencies {
 	implementation("org.flywaydb:flyway-database-postgresql")
 	testImplementation("org.springframework.boot:spring-boot-starter-flyway-test")
 
+	// Stripe gateway
+	implementation("com.stripe:stripe-java:34.0.0")
+
 	// Docs
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.0")
 
