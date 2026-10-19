@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.dto.product.request;
 
 import com.hogiabao7725.barofy.util.StringNormalizer;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
@@ -23,6 +24,7 @@ public record AdminProductRequest(
 
         @NotNull(message = "Price is required")
         @DecimalMin(value = "0", message = "Price must be greater than or equal to {value}")
+        @Digits(integer = 15, fraction = 0, message = "Price must be a whole number")
         BigDecimal price,
 
         @NotNull(message = "Stock is required")
