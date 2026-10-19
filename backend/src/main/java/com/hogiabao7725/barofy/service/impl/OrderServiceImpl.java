@@ -25,7 +25,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
@@ -172,10 +171,9 @@ public class OrderServiceImpl implements OrderService {
         Order order = Order.builder()
                 .user(userService.getReferenceById(userId))
                 .orderNumber(generateOrderNumber())
-                .status(OrderStatus.CONFIRMED)
+                .status(OrderStatus.PENDING)
                 .paymentMethod(paymentMethod)
-                .paymentStatus(PaymentStatus.PAID)
-                .confirmedAt(Instant.now())
+                .paymentStatus(PaymentStatus.PENDING)
                 .totalItems(items.size())
                 .firstItemName(firstProduct.getName())
                 .firstItemImage(firstProduct.getThumbnailKey())
@@ -199,5 +197,18 @@ public class OrderServiceImpl implements OrderService {
         String datePart = LocalDate.now().format(ORDER_DATE_FORMATTER);
         String randomPart = UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
         return "ORD-" + datePart + "-" + randomPart;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Order getEntityByIdAndUserId(UUID orderId, UUID userId) {
+        return orderRepository.findByIdAndUserId(orderId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional
+    public Order save(Order order) {
+        return orderRepository.save(order);
     }
 }

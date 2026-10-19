@@ -187,7 +187,7 @@ class OrderServiceImplTest {
             assertThat(response).isNotNull();
             assertThat(response.id()).isNotNull();
             assertThat(response.orderNumber()).startsWith("ORD-");
-            assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
             assertThat(response.hasReviewed()).isFalse();
 
             // 1. Shipping Address Section (Snapshot from AddressResponse)
@@ -210,11 +210,11 @@ class OrderServiceImplTest {
             // 3. Payment Section
             assertThat(response.payment()).isNotNull();
             assertThat(response.payment().method()).isEqualTo(PaymentMethod.STRIPE);
-            assertThat(response.payment().status()).isEqualTo(PaymentStatus.PAID);
+            assertThat(response.payment().status()).isEqualTo(PaymentStatus.PENDING);
 
             // 4. Timeline Section
             assertThat(response.timeline()).isNotNull();
-            assertThat(response.timeline().confirmedAt()).isNotNull();
+            assertThat(response.timeline().confirmedAt()).isNull();
             assertThat(response.timeline().shippedAt()).isNull();
 
             // 5. Items Section
@@ -233,8 +233,8 @@ class OrderServiceImplTest {
             ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
             verify(orderRepository).save(orderCaptor.capture());
             Order capturedOrder = orderCaptor.getValue();
-            assertThat(capturedOrder.getStatus()).isEqualTo(OrderStatus.CONFIRMED);
-            assertThat(capturedOrder.getConfirmedAt()).isNotNull();
+            assertThat(capturedOrder.getStatus()).isEqualTo(OrderStatus.PENDING);
+            assertThat(capturedOrder.getConfirmedAt()).isNull();
             assertThat(capturedOrder.getShippingFullName()).isEqualTo("Hồ Gia Bảo");
             assertThat(capturedOrder.getTotalAmount()).isEqualByComparingTo("5350000");
             assertThat(capturedOrder.getTotalItems()).isEqualTo(1);

@@ -14,9 +14,6 @@ public record StripeProperties(
         String publishableKey,
 
         @NotBlank(message = "Stripe webhook secret must not be blank")
-        String webhookSecret,
-
-        @NotBlank(message = "Stripe currency must not be blank")
-        String currency
+        String webhookSecret
 ) {
 }
