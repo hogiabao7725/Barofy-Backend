@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.config.properties.OrderExpirationProperties;
 import com.hogiabao7725.barofy.dto.payment.response.PaymentIntentResponse;
 import com.hogiabao7725.barofy.dto.payment.response.PaymentStatusResponse;
 import com.hogiabao7725.barofy.entity.Order;
@@ -20,6 +21,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.RoundingMode;
+import java.time.Instant;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -45,6 +47,7 @@ public class PaymentServiceImpl implements PaymentService {
     );
 
     private final OrderService orderService;
+    private final OrderExpirationProperties orderExpirationProperties;
 
     @Override
     public PaymentIntentResponse createPaymentIntent(UUID userId, UUID orderId) {
@@ -91,6 +94,11 @@ public class PaymentServiceImpl implements PaymentService {
         }
         if (order.getStatus() == OrderStatus.CANCELLED) {
             throw new AppException(ErrorCode.ORDER_ALREADY_CANCELLED);
+        }
+
+        if (order.getCreatedAt() != null
+                && Instant.now().isAfter(order.getCreatedAt().plus(orderExpirationProperties.ttl()))) {
+            throw new AppException(ErrorCode.ORDER_PAYMENT_EXPIRED);
         }
 
         return order;

@@ -63,6 +63,10 @@ app:
     secret-key: ${STRIPE_SECRET_KEY}
     publishable-key: ${STRIPE_PUBLISHABLE_KEY}
     webhook-secret: ${STRIPE_WEBHOOK_SECRET}
+  order:
+    expiration:
+      ttl: ${ORDER_EXPIRATION_TTL}
+      fixed-delay-ms: ${ORDER_EXPIRATION_DELAY_MS}
 
 logging:
   pattern:

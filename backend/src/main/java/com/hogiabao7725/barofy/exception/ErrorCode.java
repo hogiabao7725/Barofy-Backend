@@ -61,6 +61,7 @@ public enum ErrorCode {
     ORDER_ALREADY_PAID("Order has already been paid", HttpStatus.BAD_REQUEST),
     ORDER_ALREADY_CANCELLED("Order has already been cancelled", HttpStatus.BAD_REQUEST),
     ORDER_PAYMENT_METHOD_INVALID("Order payment method is not supported for this action", HttpStatus.BAD_REQUEST),
+    ORDER_PAYMENT_EXPIRED("Order payment has expired", HttpStatus.BAD_REQUEST),
 
     // === Payment / Webhook ===
     PAYMENT_INTENT_CREATION_FAILED("Failed to create Stripe payment intent", HttpStatus.INTERNAL_SERVER_ERROR),

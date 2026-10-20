@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.config.properties.OrderExpirationProperties;
 import com.hogiabao7725.barofy.dto.payment.response.PaymentIntentResponse;
 import com.hogiabao7725.barofy.dto.payment.response.PaymentStatusResponse;
 import com.hogiabao7725.barofy.entity.Order;
@@ -22,8 +23,11 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockedStatic;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -36,6 +40,9 @@ class PaymentServiceImplTest {
 
     @Mock
     private OrderService orderService;
+
+    @Mock
+    private OrderExpirationProperties orderExpirationProperties;
 
     @InjectMocks
     private PaymentServiceImpl paymentService;
@@ -57,6 +64,8 @@ class PaymentServiceImplTest {
                 .paymentStatus(PaymentStatus.PENDING)
                 .totalAmount(new BigDecimal("500000"))
                 .build();
+
+        lenient().when(orderExpirationProperties.ttl()).thenReturn(Duration.ofMinutes(7));
     }
 
     @Nested
@@ -130,6 +139,20 @@ class PaymentServiceImplTest {
                     .satisfies(ex -> {
                         AppException appEx = (AppException) ex;
                         assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.ORDER_ALREADY_CANCELLED);
+                    });
+        }
+
+        @Test
+        @DisplayName("Should throw ORDER_PAYMENT_EXPIRED when order has exceeded expiration window")
+        void shouldThrowExceptionWhenOrderIsExpired() {
+            ReflectionTestUtils.setField(order, "createdAt", Instant.now().minus(Duration.ofMinutes(7)).minusSeconds(1));
+            when(orderService.getEntityByIdAndUserId(orderId, userId)).thenReturn(order);
+
+            assertThatThrownBy(() -> paymentService.createPaymentIntent(userId, orderId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> {
+                        AppException appEx = (AppException) ex;
+                        assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.ORDER_PAYMENT_EXPIRED);
                     });
         }
     }

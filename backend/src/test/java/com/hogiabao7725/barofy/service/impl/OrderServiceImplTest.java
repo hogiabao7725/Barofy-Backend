@@ -51,6 +51,7 @@ import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -690,6 +691,96 @@ class OrderServiceImplTest {
                     .extracting("errorCode")
                     .isEqualTo(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
 
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("getExpiredPendingOrderIds() and cancelExpiredOrder() - Per-order expiration cleanup")
+    class CancelExpiredOrderTests {
+
+        @Test
+        @DisplayName("Should return list of expired pending order IDs from repository")
+        void shouldReturnExpiredPendingOrderIds() {
+            Instant cutoffTime = Instant.now().minusSeconds(420);
+            UUID orderId = UUID.randomUUID();
+            when(orderRepository.findExpiredOrderIds(OrderStatus.PENDING, cutoffTime))
+                    .thenReturn(List.of(orderId));
+
+            List<UUID> result = orderService.getExpiredPendingOrderIds(cutoffTime);
+
+            assertThat(result).hasSize(1).contains(orderId);
+            verify(orderRepository).findExpiredOrderIds(OrderStatus.PENDING, cutoffTime);
+        }
+
+        @Test
+        @DisplayName("Should cancel single expired order and restore stock in ascending productId order")
+        void shouldCancelSingleExpiredOrderSuccessfully() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            UUID smallerProductId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+            UUID largerProductId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+            Product p1 = Product.builder().id(largerProductId).name("Sản phẩm B").price(new BigDecimal("100000")).build();
+            Product p2 = Product.builder().id(smallerProductId).name("Sản phẩm A").price(new BigDecimal("200000")).build();
+
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-1")
+                    .status(OrderStatus.PENDING)
+                    .paymentStatus(PaymentStatus.PENDING)
+                    .build();
+
+            OrderItem item1 = OrderItem.builder().id(UUID.randomUUID()).order(order).product(p1).quantity(2).build();
+            OrderItem item2 = OrderItem.builder().id(UUID.randomUUID()).order(order).product(p2).quantity(1).build();
+
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item1, item2));
+            when(orderRepository.save(any(Order.class))).thenAnswer(inv -> inv.getArgument(0));
+
+            // Act
+            orderService.cancelExpiredOrder(orderId);
+
+            // Assert
+            assertThat(order.getStatus()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(order.getPaymentStatus()).isEqualTo(PaymentStatus.CANCELLED);
+
+            // Verify stock restored in ascending productId order
+            InOrder inOrder = inOrder(productService);
+            inOrder.verify(productService).restoreStock(smallerProductId, 1);
+            inOrder.verify(productService).restoreStock(largerProductId, 2);
+
+            verify(orderRepository).save(order);
+        }
+
+        @Test
+        @DisplayName("Should skip cancellation when order does not exist")
+        void shouldSkipWhenOrderNotFound() {
+            UUID orderId = UUID.randomUUID();
+            when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
+
+            orderService.cancelExpiredOrder(orderId);
+
+            verify(orderItemRepository, never()).findByOrderIdOrderByIdAsc(any());
+            verify(productService, never()).restoreStock(any(), anyInt());
+            verify(orderRepository, never()).save(any());
+        }
+
+        @Test
+        @DisplayName("Should skip cancellation when order is already CONFIRMED (not PENDING)")
+        void shouldSkipWhenOrderIsNotPending() {
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .status(OrderStatus.CONFIRMED)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .build();
+            when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+
+            orderService.cancelExpiredOrder(orderId);
+
+            verify(orderItemRepository, never()).findByOrderIdOrderByIdAsc(any());
             verify(productService, never()).restoreStock(any(), anyInt());
             verify(orderRepository, never()).save(any());
         }

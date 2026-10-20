@@ -21,16 +21,19 @@ import com.hogiabao7725.barofy.repository.OrderItemRepository;
 import com.hogiabao7725.barofy.repository.OrderRepository;
 import com.hogiabao7725.barofy.service.*;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class OrderServiceImpl implements OrderService {
@@ -121,13 +124,7 @@ public class OrderServiceImpl implements OrderService {
             throw new AppException(ErrorCode.ORDER_CANNOT_BE_CANCELLED);
         }
 
-        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
-
-        // Global Lock Ordering: restore stock sorted by product ID ascending
-        items.stream()
-                .filter(item -> item.getProduct() != null)
-                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
-                .forEach(item -> productService.restoreStock(item.getProduct().getId(), item.getQuantity()));
+        List<OrderItem> items = restoreStockForOrder(orderId);
 
         order.cancel();
         Order savedOrder = orderRepository.save(order);
@@ -210,5 +207,44 @@ public class OrderServiceImpl implements OrderService {
     @Transactional
     public Order save(Order order) {
         return orderRepository.save(order);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<UUID> getExpiredPendingOrderIds(Instant cutoffTime) {
+        return orderRepository.findExpiredOrderIds(OrderStatus.PENDING, cutoffTime);
+    }
+
+    @Override
+    @Transactional
+    public void cancelExpiredOrder(UUID orderId) {
+        Order order = orderRepository.findById(orderId).orElse(null);
+        if (order == null) {
+            log.warn("Order [id={}] not found when attempting to cancel expired order", orderId);
+            return;
+        }
+
+        if (order.getStatus() != OrderStatus.PENDING) {
+            log.info("Order [id={}] is no longer PENDING (current status={}). Skipping expiration cancellation.",
+                    orderId, order.getStatus());
+            return;
+        }
+
+        restoreStockForOrder(orderId);
+        order.cancel();
+        orderRepository.save(order);
+        log.info("Cancelled expired order [id={}, number={}]", order.getId(), order.getOrderNumber());
+    }
+
+    private List<OrderItem> restoreStockForOrder(UUID orderId) {
+        List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
+
+        // Global Lock Ordering: restore stock sorted by product ID ascending
+        items.stream()
+                .filter(item -> item.getProduct() != null)
+                .sorted(Comparator.comparing(item -> item.getProduct().getId()))
+                .forEach(item -> productService.restoreStock(item.getProduct().getId(), item.getQuantity()));
+
+        return items;
     }
 }
