@@ -129,7 +129,7 @@ public class OrderServiceImpl implements OrderService {
                 .sorted(Comparator.comparing(item -> item.getProduct().getId()))
                 .forEach(item -> productService.restoreStock(item.getProduct().getId(), item.getQuantity()));
 
-        order.transitionTo(OrderStatus.CANCELLED);
+        order.cancel();
         Order savedOrder = orderRepository.save(order);
 
         List<OrderItemResponse> itemResponses = items.stream()

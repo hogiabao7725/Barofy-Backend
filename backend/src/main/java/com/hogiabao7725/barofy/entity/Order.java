@@ -119,6 +119,44 @@ public class Order extends BaseEntity {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
+    // Payment operations
+    public void confirmPayment() {
+        this.paymentStatus = PaymentStatus.PAID;
+        if (canTransitionTo(OrderStatus.CONFIRMED)) {
+            transitionTo(OrderStatus.CONFIRMED);
+        }
+    }
+
+    public void failPayment() {
+        this.paymentStatus = PaymentStatus.FAILED;
+    }
+
+    public void cancel() {
+        if (this.paymentStatus != PaymentStatus.PAID) {
+            this.paymentStatus = PaymentStatus.CANCELLED;
+        }
+        transitionTo(OrderStatus.CANCELLED);
+    }
+
+    public void refundPayment() {
+        this.paymentStatus = PaymentStatus.REFUNDED;
+        if (this.status == OrderStatus.CONFIRMED) {
+            transitionTo(OrderStatus.CANCELLED);
+        }
+    }
+
+    // Payment status checks
+
+    public boolean isPaid() {
+        return this.paymentStatus == PaymentStatus.PAID || this.status == OrderStatus.CONFIRMED;
+    }
+
+    public boolean canCancelByCustomer() {
+        return this.status == OrderStatus.PENDING || this.status == OrderStatus.CONFIRMED;
+    }
+
+    // Order status transitions
+
     public boolean canTransitionTo(OrderStatus target) {
         if (target == null || this.status == target) {
             return false;
@@ -150,13 +188,5 @@ public class Order extends BaseEntity {
             case CANCELLED -> this.cancelledAt = now;
             default -> throw new IllegalStateException("Unexpected status: " + target);
         }
-    }
-
-    public boolean canCancelByCustomer() {
-        return this.status == OrderStatus.PENDING || this.status == OrderStatus.CONFIRMED;
-    }
-
-    public boolean isPaid() {
-        return this.paymentStatus == PaymentStatus.PAID || this.status == OrderStatus.CONFIRMED;
     }
 }

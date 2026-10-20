@@ -3,7 +3,7 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.config.properties.StripeProperties;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
-import org.junit.jupiter.api.BeforeEach;
+import com.hogiabao7725.barofy.service.OrderPaymentHandler;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -16,9 +16,12 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -26,6 +29,9 @@ class StripeWebhookServiceImplTest {
 
     @Mock
     private StripeProperties stripeProperties;
+
+    @Mock
+    private OrderPaymentHandler orderPaymentHandler;
 
     @InjectMocks
     private StripeWebhookServiceImpl stripeWebhookService;
@@ -97,7 +103,7 @@ class StripeWebhookServiceImplTest {
                           "amount": 250000,
                           "currency": "vnd",
                           "metadata": {
-                            "orderId": "019485af-863a-796d-8b01-57d42cf3bfa7"
+                            "order_id": "019485af-863a-796d-8b01-57d42cf3bfa7"
                           }
                         }
                       }
@@ -108,6 +114,10 @@ class StripeWebhookServiceImplTest {
 
             assertThatCode(() -> stripeWebhookService.handleWebhook(payload, signature))
                     .doesNotThrowAnyException();
+
+            verify(orderPaymentHandler).onPaymentSuccess(
+                    UUID.fromString("019485af-863a-796d-8b01-57d42cf3bfa7")
+            );
         }
 
         @Test
@@ -132,7 +142,7 @@ class StripeWebhookServiceImplTest {
                             "message": "Your card has insufficient funds."
                           },
                           "metadata": {
-                            "orderId": "019485af-863a-796d-8b01-57d42cf3bfa7"
+                            "order_id": "019485af-863a-796d-8b01-57d42cf3bfa7"
                           }
                         }
                       }
@@ -143,6 +153,78 @@ class StripeWebhookServiceImplTest {
 
             assertThatCode(() -> stripeWebhookService.handleWebhook(payload, signature))
                     .doesNotThrowAnyException();
+
+            verify(orderPaymentHandler).onPaymentFailure(
+                    UUID.fromString("019485af-863a-796d-8b01-57d42cf3bfa7"),
+                    "Your card has insufficient funds."
+            );
+        }
+
+        @Test
+        @DisplayName("Should successfully verify and process payment_intent.canceled event")
+        void shouldProcessPaymentIntentCanceled() throws Exception {
+            when(stripeProperties.webhookSecret()).thenReturn(WEBHOOK_SECRET);
+
+            long timestamp = Instant.now().getEpochSecond();
+            String payload = """
+                    {
+                      "id": "evt_test_789",
+                      "object": "event",
+                      "api_version": "2024-06-20",
+                      "type": "payment_intent.canceled",
+                      "data": {
+                        "object": {
+                          "id": "pi_test_cancel123",
+                          "object": "payment_intent",
+                          "cancellation_reason": "abandoned",
+                          "metadata": {
+                            "order_id": "019485af-863a-796d-8b01-57d42cf3bfa7"
+                          }
+                        }
+                      }
+                    }
+                    """;
+
+            String signature = generateStripeSignature(payload, WEBHOOK_SECRET, timestamp);
+
+            assertThatCode(() -> stripeWebhookService.handleWebhook(payload, signature))
+                    .doesNotThrowAnyException();
+
+            verify(orderPaymentHandler).onPaymentCancelled(
+                    UUID.fromString("019485af-863a-796d-8b01-57d42cf3bfa7"),
+                    "abandoned"
+            );
+        }
+
+        @Test
+        @DisplayName("Should successfully verify and process charge.refunded event")
+        void shouldProcessChargeRefunded() throws Exception {
+            when(stripeProperties.webhookSecret()).thenReturn(WEBHOOK_SECRET);
+
+            long timestamp = Instant.now().getEpochSecond();
+            String payload = """
+                    {
+                      "id": "evt_test_refund",
+                      "object": "event",
+                      "api_version": "2024-06-20",
+                      "type": "charge.refunded",
+                      "data": {
+                        "object": {
+                          "id": "ch_test_123",
+                          "object": "charge",
+                          "payment_intent": "pi_test_refund123",
+                          "amount_refunded": 250000
+                        }
+                      }
+                    }
+                    """;
+
+            String signature = generateStripeSignature(payload, WEBHOOK_SECRET, timestamp);
+
+            assertThatCode(() -> stripeWebhookService.handleWebhook(payload, signature))
+                    .doesNotThrowAnyException();
+
+            verify(orderPaymentHandler).onChargeRefunded("pi_test_refund123", 250000L);
         }
 
         @Test
@@ -153,7 +235,7 @@ class StripeWebhookServiceImplTest {
             long timestamp = Instant.now().getEpochSecond();
             String payload = """
                     {
-                      "id": "evt_test_789",
+                      "id": "evt_test_unhandled",
                       "object": "event",
                       "api_version": "2024-06-20",
                       "type": "customer.created",
@@ -170,6 +252,8 @@ class StripeWebhookServiceImplTest {
 
             assertThatCode(() -> stripeWebhookService.handleWebhook(payload, signature))
                     .doesNotThrowAnyException();
+
+            verifyNoInteractions(orderPaymentHandler);
         }
     }
 

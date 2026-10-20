@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.config.properties.StripeProperties;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.service.OrderPaymentHandler;
 import com.hogiabao7725.barofy.service.StripeWebhookService;
 import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.SignatureVerificationException;
@@ -15,18 +16,21 @@ import org.springframework.util.StringUtils;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class StripeWebhookServiceImpl implements StripeWebhookService {
 
-    private final StripeProperties stripeProperties;
-
     private static final String EVENT_PAYMENT_SUCCEEDED = "payment_intent.succeeded";
     private static final String EVENT_PAYMENT_FAILED = "payment_intent.payment_failed";
     private static final String EVENT_PAYMENT_CANCELED = "payment_intent.canceled";
     private static final String EVENT_CHARGE_REFUNDED = "charge.refunded";
+    private static final String METADATA_ORDER_ID = "order_id";
+
+    private final StripeProperties stripeProperties;
+    private final OrderPaymentHandler orderPaymentHandler;
 
     @Override
     public void handleWebhook(String payload, String sigHeader) {
@@ -60,6 +64,10 @@ public class StripeWebhookServiceImpl implements StripeWebhookService {
     // Safely extract Stripe objects
     private void processEventPayload(Event event) {
         StripeObject stripeObject = extractStripeObject(event);
+        if (stripeObject == null) {
+            log.warn("Extracted StripeObject is null for event [id: {}, type: {}]", event.getId(), event.getType());
+            return;
+        }
 
         switch (event.getType()) {
             case EVENT_PAYMENT_SUCCEEDED -> handlePaymentSuccess((PaymentIntent) stripeObject);
@@ -86,46 +94,63 @@ public class StripeWebhookServiceImpl implements StripeWebhookService {
     }
 
     private void handlePaymentSuccess(PaymentIntent paymentIntent) {
-        String orderId = extractOrderId(paymentIntent.getMetadata());
-        log.info("Payment Succeeded -> [PaymentIntentId: {}, OrderId: {}, Amount: {} {}]",
-                paymentIntent.getId(), orderId, paymentIntent.getAmount(), paymentIntent.getCurrency());
+        extractOrderId(paymentIntent).ifPresent(orderId -> {
+            log.info("Payment Succeeded -> [PaymentIntentId={}, OrderId={}, Amount={} {}]",
+                    paymentIntent.getId(), orderId, paymentIntent.getAmount(), paymentIntent.getCurrency());
 
-        // TODO: Implement Business Logic (Idempotency check, update Order -> CONFIRMED, Payment -> PAID)
+            orderPaymentHandler.onPaymentSuccess(orderId);
+        });
     }
 
     private void handlePaymentFailure(PaymentIntent paymentIntent) {
-        String orderId = extractOrderId(paymentIntent.getMetadata());
-        String failureReason = Optional.ofNullable(paymentIntent.getLastPaymentError())
-                .map(StripeError::getMessage)
-                .orElse("Unknown reason");
+        extractOrderId(paymentIntent).ifPresent(orderId -> {
+            String failureReason = Optional.ofNullable(paymentIntent.getLastPaymentError())
+                    .map(StripeError::getMessage)
+                    .orElse("Unknown reason");
+            log.warn("Payment Failed -> [PaymentIntentId={}, OrderId={}, Reason={}]",
+                    paymentIntent.getId(), orderId, failureReason);
 
-        log.warn("Payment Failed -> [PaymentIntentId: {}, OrderId: {}, Reason: {}]",
-                paymentIntent.getId(), orderId, failureReason);
-
-        // TODO: Implement Business Logic (Update Order -> CANCELLED, Payment -> FAILED, restore inventory)
+            orderPaymentHandler.onPaymentFailure(orderId, failureReason);
+        });
     }
 
     private void handlePaymentCancellation(PaymentIntent paymentIntent) {
-        String orderId = extractOrderId(paymentIntent.getMetadata());
-        log.info("Payment Canceled -> [PaymentIntentId: {}, OrderId: {}, Reason: {}]",
-                paymentIntent.getId(), orderId, paymentIntent.getCancellationReason());
+        extractOrderId(paymentIntent).ifPresent(orderId -> {
+            String reason = Optional.ofNullable(paymentIntent.getCancellationReason())
+                    .orElse("PaymentIntent cancelled");
+            log.info("Payment Canceled -> [PaymentIntentId={}, OrderId={}, Reason={}]",
+                    paymentIntent.getId(), orderId, reason);
 
-        // TODO: Implement Business Logic (Update Order -> CANCELLED, Payment -> CANCELLED, restore inventory)
+            orderPaymentHandler.onPaymentCancelled(orderId, reason);
+        });
     }
 
     private void handleChargeRefund(Charge charge) {
         String paymentIntentId = charge.getPaymentIntent();
-        log.info("Charge Refunded -> [ChargeId: {}, PaymentIntentId: {}, AmountRefunded: {}]",
-                charge.getId(), paymentIntentId, charge.getAmountRefunded());
+        if (!StringUtils.hasText(paymentIntentId)) {
+            log.warn("Refunded Charge [id={}] does not contain a PaymentIntent ID. Ignoring.", charge.getId());
+            return;
+        }
 
-        // TODO: Implement Business Logic (Find order by paymentIntentId, update Payment -> REFUNDED)
+        long amountRefunded = charge.getAmountRefunded() != null ? charge.getAmountRefunded() : 0L;
+        log.info("Charge Refunded -> [ChargeId={}, PaymentIntentId={}, AmountRefunded={}]",
+                charge.getId(), paymentIntentId, amountRefunded);
+
+        orderPaymentHandler.onChargeRefunded(paymentIntentId, amountRefunded);
     }
 
-    private String extractOrderId(Map<String, String> metadata) {
-        if (metadata == null || !metadata.containsKey("order_id")) {
-            log.warn("Data Integrity Warning: PaymentIntent metadata is missing 'order_id'");
-            return "UNKNOWN";
+    private Optional<UUID> extractOrderId(PaymentIntent paymentIntent) {
+        Map<String, String> metadata = paymentIntent.getMetadata();
+        if (metadata == null || !StringUtils.hasText(metadata.get(METADATA_ORDER_ID))) {
+            log.warn("Missing 'order_id' in PaymentIntent [id={}] metadata. Ignoring.", paymentIntent.getId());
+            return Optional.empty();
         }
-        return metadata.get("order_id");
+        try {
+            return Optional.of(UUID.fromString(metadata.get(METADATA_ORDER_ID)));
+        } catch (IllegalArgumentException ex) {
+            log.warn("Invalid UUID format for 'order_id' in PaymentIntent [id={}]: {}",
+                    paymentIntent.getId(), metadata.get(METADATA_ORDER_ID));
+            return Optional.empty();
+        }
     }
 }

@@ -12,5 +12,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     List<Order> findByUserIdOrderByCreatedAtDesc(UUID userId);
 
     Optional<Order> findByIdAndUserId(UUID id, UUID userId);
+
+    Optional<Order> findByPaymentIntentId(String paymentIntentId);
 }
 
