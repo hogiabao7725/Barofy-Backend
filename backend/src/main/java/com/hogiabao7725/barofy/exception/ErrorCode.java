@@ -57,7 +57,16 @@ public enum ErrorCode {
     PRODUCT_NOT_AVAILABLE("Product is not available for purchase", HttpStatus.BAD_REQUEST),
     ORDER_NOT_FOUND("Order not found", HttpStatus.NOT_FOUND),
     ORDER_CANNOT_BE_CANCELLED("Order cannot be cancelled in its current state", HttpStatus.BAD_REQUEST),
-    ORDER_STATUS_INVALID("Invalid order status transition", HttpStatus.BAD_REQUEST);
+    ORDER_STATUS_INVALID("Invalid order status transition", HttpStatus.BAD_REQUEST),
+    ORDER_ALREADY_PAID("Order has already been paid", HttpStatus.BAD_REQUEST),
+    ORDER_ALREADY_CANCELLED("Order has already been cancelled", HttpStatus.BAD_REQUEST),
+    ORDER_PAYMENT_METHOD_INVALID("Order payment method is not supported for this action", HttpStatus.BAD_REQUEST),
+    ORDER_PAYMENT_EXPIRED("Order payment has expired", HttpStatus.BAD_REQUEST),
+
+    // === Payment / Webhook ===
+    PAYMENT_INTENT_CREATION_FAILED("Failed to create Stripe payment intent", HttpStatus.INTERNAL_SERVER_ERROR),
+    PAYMENT_WEBHOOK_SIGNATURE_INVALID("Invalid Stripe webhook signature", HttpStatus.BAD_REQUEST),
+    PAYMENT_WEBHOOK_PAYLOAD_INVALID("Invalid Stripe webhook payload", HttpStatus.BAD_REQUEST);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

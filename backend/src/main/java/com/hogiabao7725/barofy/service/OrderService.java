@@ -3,12 +3,15 @@ package com.hogiabao7725.barofy.service;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
+import com.hogiabao7725.barofy.entity.Order;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 public interface OrderService {
 
+    // APIs
     OrderDetailResponse createOrder(UUID userId, CreateOrderRequest request);
 
     List<OrderSummaryResponse> getMyOrders(UUID userId);
@@ -16,5 +19,14 @@ public interface OrderService {
     OrderDetailResponse getOrderDetail(UUID userId, UUID orderId);
 
     OrderDetailResponse cancelOrder(UUID userId, UUID orderId);
+
+    // Internals
+    Order getEntityByIdAndUserId(UUID orderId, UUID userId);
+
+    Order save(Order order);
+
+    List<UUID> getExpiredPendingOrderIds(Instant cutoffTime);
+
+    void cancelExpiredOrder(UUID orderId);
 }
 

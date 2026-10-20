@@ -59,6 +59,14 @@ app:
     access-key: ${S3_ACCESS_KEY}
     secret-key: ${S3_SECRET_KEY}
     public-url: ${S3_PUBLIC_URL}
+  stripe:
+    secret-key: ${STRIPE_SECRET_KEY}
+    publishable-key: ${STRIPE_PUBLISHABLE_KEY}
+    webhook-secret: ${STRIPE_WEBHOOK_SECRET}
+  order:
+    expiration:
+      ttl: ${ORDER_EXPIRATION_TTL}
+      fixed-delay-ms: ${ORDER_EXPIRATION_DELAY_MS}
 
 logging:
   pattern:
