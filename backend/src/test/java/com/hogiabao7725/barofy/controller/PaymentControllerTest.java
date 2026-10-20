@@ -1,6 +1,9 @@
 package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.payment.response.PaymentIntentResponse;
+import com.hogiabao7725.barofy.dto.payment.response.PaymentStatusResponse;
+import com.hogiabao7725.barofy.enums.OrderStatus;
+import com.hogiabao7725.barofy.enums.PaymentStatus;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.PaymentService;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,6 +26,7 @@ import java.util.UUID;
 
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -79,5 +83,27 @@ class PaymentControllerTest {
                 .andExpect(jsonPath("$.data.clientSecret").value("pi_test_123_secret_abc"));
 
         verify(paymentService).createPaymentIntent(userId, orderId);
+    }
+
+    @Test
+    @DisplayName("GET /payments/{orderId}/status should delegate to PaymentService and return 200 with status response")
+    void shouldGetPaymentStatusSuccessfully() throws Exception {
+        PaymentStatusResponse expectedResponse = new PaymentStatusResponse(
+                OrderStatus.CONFIRMED,
+                PaymentStatus.PAID,
+                true
+        );
+
+        when(paymentService.getPaymentStatus(userId, orderId)).thenReturn(expectedResponse);
+
+        mockMvc.perform(get("/payments/{orderId}/status", orderId)
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.status").value("CONFIRMED"))
+                .andExpect(jsonPath("$.data.paymentStatus").value("PAID"))
+                .andExpect(jsonPath("$.data.isPaid").value(true));
+
+        verify(paymentService).getPaymentStatus(userId, orderId);
     }
 }

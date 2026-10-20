@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.payment.response.PaymentIntentResponse;
+import com.hogiabao7725.barofy.dto.payment.response.PaymentStatusResponse;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.enums.OrderStatus;
 import com.hogiabao7725.barofy.enums.PaymentMethod;
@@ -15,6 +16,7 @@ import com.stripe.param.PaymentIntentCreateParams;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.RoundingMode;
@@ -65,6 +67,17 @@ public class PaymentServiceImpl implements PaymentService {
         log.info("Created Stripe PaymentIntent [id={}] for order [id={}, number={}]",
                 newIntent.getId(), order.getId(), order.getOrderNumber());
         return new PaymentIntentResponse(newIntent.getClientSecret());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PaymentStatusResponse getPaymentStatus(UUID userId, UUID orderId) {
+        Order order = orderService.getEntityByIdAndUserId(orderId, userId);
+        return new PaymentStatusResponse(
+                order.getStatus(),
+                order.getPaymentStatus(),
+                order.isPaid()
+        );
     }
 
     private Order getAndValidateOrder(UUID userId, UUID orderId) {

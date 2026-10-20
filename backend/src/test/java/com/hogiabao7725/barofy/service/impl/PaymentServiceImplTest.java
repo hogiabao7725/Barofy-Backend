@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.payment.response.PaymentIntentResponse;
+import com.hogiabao7725.barofy.dto.payment.response.PaymentStatusResponse;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.enums.OrderStatus;
 import com.hogiabao7725.barofy.enums.PaymentMethod;
@@ -305,6 +306,72 @@ class PaymentServiceImplTest {
                             assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.PAYMENT_INTENT_CREATION_FAILED);
                         });
             }
+        }
+    }
+
+    @Nested
+    @DisplayName("getPaymentStatus() Tests")
+    class GetPaymentStatusTests {
+
+        @Test
+        @DisplayName("Should return status, paymentStatus, and isPaid false when order is PENDING")
+        void shouldReturnPendingStatus() {
+            when(orderService.getEntityByIdAndUserId(orderId, userId)).thenReturn(order);
+
+            PaymentStatusResponse response = paymentService.getPaymentStatus(userId, orderId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
+            assertThat(response.paymentStatus()).isEqualTo(PaymentStatus.PENDING);
+            assertThat(response.isPaid()).isFalse();
+
+            verify(orderService).getEntityByIdAndUserId(orderId, userId);
+        }
+
+        @Test
+        @DisplayName("Should return CONFIRMED, PAID, and isPaid true when order is paid")
+        void shouldReturnConfirmedAndPaidStatus() {
+            order.confirmPayment();
+            when(orderService.getEntityByIdAndUserId(orderId, userId)).thenReturn(order);
+
+            PaymentStatusResponse response = paymentService.getPaymentStatus(userId, orderId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.status()).isEqualTo(OrderStatus.CONFIRMED);
+            assertThat(response.paymentStatus()).isEqualTo(PaymentStatus.PAID);
+            assertThat(response.isPaid()).isTrue();
+
+            verify(orderService).getEntityByIdAndUserId(orderId, userId);
+        }
+
+        @Test
+        @DisplayName("Should return PENDING, FAILED, and isPaid false when payment attempt failed")
+        void shouldReturnFailedStatus() {
+            order.failPayment();
+            when(orderService.getEntityByIdAndUserId(orderId, userId)).thenReturn(order);
+
+            PaymentStatusResponse response = paymentService.getPaymentStatus(userId, orderId);
+
+            assertThat(response).isNotNull();
+            assertThat(response.status()).isEqualTo(OrderStatus.PENDING);
+            assertThat(response.paymentStatus()).isEqualTo(PaymentStatus.FAILED);
+            assertThat(response.isPaid()).isFalse();
+
+            verify(orderService).getEntityByIdAndUserId(orderId, userId);
+        }
+
+        @Test
+        @DisplayName("Should propagate AppException when order is not found or does not belong to user")
+        void shouldPropagateExceptionWhenOrderNotFound() {
+            when(orderService.getEntityByIdAndUserId(orderId, userId))
+                    .thenThrow(new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+            assertThatThrownBy(() -> paymentService.getPaymentStatus(userId, orderId))
+                    .isInstanceOf(AppException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
+
+            verify(orderService).getEntityByIdAndUserId(orderId, userId);
         }
     }
 }
