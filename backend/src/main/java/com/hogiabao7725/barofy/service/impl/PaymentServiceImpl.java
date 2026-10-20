@@ -4,7 +4,6 @@ import com.hogiabao7725.barofy.dto.payment.response.PaymentIntentResponse;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.enums.OrderStatus;
 import com.hogiabao7725.barofy.enums.PaymentMethod;
-import com.hogiabao7725.barofy.enums.PaymentStatus;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.service.OrderService;
@@ -74,8 +73,7 @@ public class PaymentServiceImpl implements PaymentService {
         if (order.getPaymentMethod() != PaymentMethod.STRIPE) {
             throw new AppException(ErrorCode.ORDER_PAYMENT_METHOD_INVALID);
         }
-        if (order.getPaymentStatus() == PaymentStatus.PAID
-                || order.getStatus() == OrderStatus.CONFIRMED) {
+        if (order.isPaid()) {
             throw new AppException(ErrorCode.ORDER_ALREADY_PAID);
         }
         if (order.getStatus() == OrderStatus.CANCELLED) {

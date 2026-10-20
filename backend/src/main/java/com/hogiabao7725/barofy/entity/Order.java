@@ -47,7 +47,7 @@ public class Order extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false, length = 30)
     @Builder.Default
-    private OrderStatus status = OrderStatus.CONFIRMED;
+    private OrderStatus status = OrderStatus.PENDING;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_method", nullable = false, length = 30)
@@ -57,7 +57,7 @@ public class Order extends BaseEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "payment_status", nullable = false, length = 30)
     @Builder.Default
-    private PaymentStatus paymentStatus = PaymentStatus.PAID;
+    private PaymentStatus paymentStatus = PaymentStatus.PENDING;
 
     @Column(name = "payment_intent_id", length = 100)
     private String paymentIntentId;
@@ -119,14 +119,27 @@ public class Order extends BaseEntity {
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
 
-    public void transitionTo(OrderStatus newStatus) {
-        if (!this.status.canTransitionTo(newStatus)) {
-            throw new IllegalStateException("Cannot transition order from " + this.status + " to " + newStatus);
+    public boolean canTransitionTo(OrderStatus target) {
+        if (target == null || this.status == target) {
+            return false;
+        }
+
+        return switch (this.status) {
+            case PENDING -> target == OrderStatus.CONFIRMED || target == OrderStatus.CANCELLED;
+            case CONFIRMED -> target == OrderStatus.SHIPPED || target == OrderStatus.CANCELLED;
+            case SHIPPED -> target == OrderStatus.DELIVERED || target == OrderStatus.CANCELLED;
+            case DELIVERED, CANCELLED -> false;
+        };
+    }
+
+    public void transitionTo(OrderStatus target) {
+        if (!canTransitionTo(target)) {
+            throw new IllegalStateException("Cannot transition order from " + this.status + " to " + target);
         }
 
         Instant now = Instant.now();
-        this.status = newStatus;
-        switch (newStatus) {
+        this.status = target;
+        switch (target) {
             case CONFIRMED -> {
                 if (this.confirmedAt == null) {
                     this.confirmedAt = now;
@@ -135,7 +148,15 @@ public class Order extends BaseEntity {
             case SHIPPED -> this.shippedAt = now;
             case DELIVERED -> this.deliveredAt = now;
             case CANCELLED -> this.cancelledAt = now;
-            default -> throw new IllegalStateException("Unexpected status: " + newStatus);
+            default -> throw new IllegalStateException("Unexpected status: " + target);
         }
+    }
+
+    public boolean canCancelByCustomer() {
+        return this.status == OrderStatus.PENDING || this.status == OrderStatus.CONFIRMED;
+    }
+
+    public boolean isPaid() {
+        return this.paymentStatus == PaymentStatus.PAID || this.status == OrderStatus.CONFIRMED;
     }
 }
