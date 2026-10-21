@@ -71,7 +71,8 @@ public enum ErrorCode {
     // === Review ===
     ORDER_NOT_DELIVERED("Only delivered orders can be reviewed", HttpStatus.BAD_REQUEST),
     PRODUCT_NOT_IN_ORDER("Product was not purchased in this order", HttpStatus.BAD_REQUEST),
-    REVIEW_ALREADY_EXISTS("You have already reviewed this product for this order", HttpStatus.CONFLICT);
+    REVIEW_ALREADY_EXISTS("You have already reviewed this product for this order", HttpStatus.CONFLICT),
+    REVIEW_NOT_FOUND("Review not found", HttpStatus.NOT_FOUND);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

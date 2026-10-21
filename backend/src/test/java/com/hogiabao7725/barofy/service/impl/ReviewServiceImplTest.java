@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.review.model.RatingSummary;
 import com.hogiabao7725.barofy.dto.review.request.CreateReviewRequest;
+import com.hogiabao7725.barofy.dto.review.request.UpdateReviewRequest;
 import com.hogiabao7725.barofy.dto.review.response.ReviewResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Order;
@@ -33,6 +34,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -111,6 +113,13 @@ class ReviewServiceImplTest {
                 .averageRating(BigDecimal.ZERO)
                 .totalReviews(0)
                 .build();
+    }
+
+    private RatingSummary createRatingSummary(Long totalReviews, Double averageRating) {
+        RatingSummary summary = mock(RatingSummary.class);
+        when(summary.getTotalReviews()).thenReturn(totalReviews);
+        when(summary.getAverageRating()).thenReturn(averageRating);
+        return summary;
     }
 
     @Nested
@@ -281,6 +290,182 @@ class ReviewServiceImplTest {
             assertThat(response).isNotNull();
             assertThat(response.comment()).isNull();
             verify(productService).updateRatingSummary(productId, 0, new BigDecimal("0.00"));
+        }
+    }
+
+    @Nested
+    @DisplayName("getReviewsByOrderId Tests")
+    class GetReviewsByOrderIdTests {
+
+        @Test
+        @DisplayName("Successfully retrieves list of reviews for an order")
+        void getReviewsByOrderId_success() {
+            // Arrange
+            UUID reviewId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            Review review = Review.builder()
+                    .id(reviewId)
+                    .user(sampleUser)
+                    .order(sampleOrder)
+                    .product(sampleProduct)
+                    .rating(5)
+                    .comment("Tuyệt vời")
+                    .build();
+            ReflectionTestUtils.setField(review, "createdAt", now);
+            ReflectionTestUtils.setField(review, "updatedAt", now);
+
+            when(orderService.getEntityByIdAndUserId(orderId, userId)).thenReturn(sampleOrder);
+            when(reviewRepository.findAllByOrderIdAndUserIdOrderByCreatedAtAsc(orderId, userId))
+                    .thenReturn(List.of(review));
+            when(objectStorageService.getPublicUrl("products/shirt.png"))
+                    .thenReturn("https://pub-cdn.barofy.com/products/shirt.png");
+
+            // Act
+            List<ReviewResponse> result = reviewService.getReviewsByOrderId(userId, orderId);
+
+            // Assert
+            assertThat(result).hasSize(1);
+            ReviewResponse response = result.getFirst();
+            assertThat(response.id()).isEqualTo(reviewId);
+            assertThat(response.orderId()).isEqualTo(orderId);
+            assertThat(response.rating()).isEqualTo(5);
+            assertThat(response.comment()).isEqualTo("Tuyệt vời");
+            assertThat(response.createdAt()).isEqualTo(now);
+            assertThat(response.updatedAt()).isEqualTo(now);
+            assertThat(response.product()).isNotNull();
+            assertThat(response.product().id()).isEqualTo(productId);
+            assertThat(response.product().name()).isEqualTo("Classic Shirt");
+            assertThat(response.product().imageUrl()).isEqualTo("https://pub-cdn.barofy.com/products/shirt.png");
+
+            verify(orderService).getEntityByIdAndUserId(orderId, userId);
+            verify(reviewRepository).findAllByOrderIdAndUserIdOrderByCreatedAtAsc(orderId, userId);
+        }
+
+        @Test
+        @DisplayName("Throws ORDER_NOT_FOUND when order does not belong to user or does not exist")
+        void getReviewsByOrderId_throwsOrderNotFound_whenOrderNotBelongToUser() {
+            // Arrange
+            when(orderService.getEntityByIdAndUserId(orderId, userId))
+                    .thenThrow(new AppException(ErrorCode.ORDER_NOT_FOUND));
+
+            // Act & Assert
+            assertThatThrownBy(() -> reviewService.getReviewsByOrderId(userId, orderId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.ORDER_NOT_FOUND));
+
+            verify(reviewRepository, never()).findAllByOrderIdAndUserIdOrderByCreatedAtAsc(any(), any());
+        }
+
+        @Test
+        @DisplayName("Returns empty list when order has no reviews yet")
+        void getReviewsByOrderId_returnsEmptyList_whenNoReviewsYet() {
+            // Arrange
+            when(orderService.getEntityByIdAndUserId(orderId, userId)).thenReturn(sampleOrder);
+            when(reviewRepository.findAllByOrderIdAndUserIdOrderByCreatedAtAsc(orderId, userId))
+                    .thenReturn(List.of());
+
+            // Act
+            List<ReviewResponse> result = reviewService.getReviewsByOrderId(userId, orderId);
+
+            // Assert
+            assertThat(result).isNotNull().isEmpty();
+            verify(reviewRepository).findAllByOrderIdAndUserIdOrderByCreatedAtAsc(orderId, userId);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateReview Tests")
+    class UpdateReviewTests {
+
+        private UUID reviewId;
+        private Review existingReview;
+
+        @BeforeEach
+        void setUp() {
+            reviewId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            existingReview = Review.builder()
+                    .id(reviewId)
+                    .user(sampleUser)
+                    .order(sampleOrder)
+                    .product(sampleProduct)
+                    .rating(3)
+                    .comment("Khá ổn")
+                    .build();
+            ReflectionTestUtils.setField(existingReview, "createdAt", now);
+            ReflectionTestUtils.setField(existingReview, "updatedAt", now);
+        }
+
+        @Test
+        @DisplayName("Successfully updates review rating and comment, and recalculates product rating summary")
+        void updateReview_success() {
+            // Arrange
+            UpdateReviewRequest request = new UpdateReviewRequest(5, "Đã sửa thành rất hài lòng");
+            RatingSummary updatedSummary = createRatingSummary(1L, 5.0);
+
+            when(reviewRepository.findByIdAndUserId(reviewId, userId)).thenReturn(Optional.of(existingReview));
+            when(reviewRepository.calculateRatingSummary(productId)).thenReturn(updatedSummary);
+            when(objectStorageService.getPublicUrl("products/shirt.png"))
+                    .thenReturn("https://pub-cdn.barofy.com/products/shirt.png");
+
+            // Act
+            ReviewResponse response = reviewService.updateReview(userId, reviewId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(reviewId);
+            assertThat(response.rating()).isEqualTo(5);
+            assertThat(response.comment()).isEqualTo("Đã sửa thành rất hài lòng");
+            assertThat(existingReview.getRating()).isEqualTo(5);
+            assertThat(existingReview.getComment()).isEqualTo("Đã sửa thành rất hài lòng");
+
+            verify(reviewRepository).findByIdAndUserId(reviewId, userId);
+            verify(reviewRepository).calculateRatingSummary(productId);
+            verify(productService).updateRatingSummary(productId, 1, new BigDecimal("5.00"));
+        }
+
+        @Test
+        @DisplayName("Throws REVIEW_NOT_FOUND when review does not exist or does not belong to user")
+        void updateReview_throwsReviewNotFound_whenReviewNotFoundOrNotOwned() {
+            // Arrange
+            UpdateReviewRequest request = new UpdateReviewRequest(4, "Bình luận");
+            when(reviewRepository.findByIdAndUserId(reviewId, userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> reviewService.updateReview(userId, reviewId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.REVIEW_NOT_FOUND));
+
+            verify(reviewRepository).findByIdAndUserId(reviewId, userId);
+            verify(reviewRepository, never()).calculateRatingSummary(any());
+            verify(productService, never()).updateRatingSummary(any(), any(), any());
+        }
+
+        @Test
+        @DisplayName("Successfully updates review with null comment")
+        void updateReview_success_withNullComment() {
+            // Arrange
+            UpdateReviewRequest request = new UpdateReviewRequest(4, null);
+            RatingSummary updatedSummary = createRatingSummary(1L, 4.0);
+
+            when(reviewRepository.findByIdAndUserId(reviewId, userId)).thenReturn(Optional.of(existingReview));
+            when(reviewRepository.calculateRatingSummary(productId)).thenReturn(updatedSummary);
+            when(objectStorageService.getPublicUrl("products/shirt.png"))
+                    .thenReturn("https://pub-cdn.barofy.com/products/shirt.png");
+
+            // Act
+            ReviewResponse response = reviewService.updateReview(userId, reviewId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.rating()).isEqualTo(4);
+            assertThat(response.comment()).isNull();
+            assertThat(existingReview.getRating()).isEqualTo(4);
+            assertThat(existingReview.getComment()).isNull();
+
+            verify(productService).updateRatingSummary(productId, 1, new BigDecimal("4.00"));
         }
     }
 }

@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.review.model.RatingSummary;
 import com.hogiabao7725.barofy.dto.review.request.CreateReviewRequest;
+import com.hogiabao7725.barofy.dto.review.request.UpdateReviewRequest;
 import com.hogiabao7725.barofy.dto.review.response.ReviewProductResponse;
 import com.hogiabao7725.barofy.dto.review.response.ReviewResponse;
 import com.hogiabao7725.barofy.entity.Order;
@@ -23,6 +24,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -72,7 +74,39 @@ public class ReviewServiceImpl implements ReviewService {
         Review savedReview = reviewRepository.save(review);
 
         // Update rating summary on Product
-        RatingSummary summary = reviewRepository.calculateRatingSummary(product.getId());
+        updateProductRatingSummary(productId);
+
+        // Construct response
+        return toReviewResponse(savedReview);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReviewResponse> getReviewsByOrderId(UUID userId, UUID orderId) {
+        orderService.getEntityByIdAndUserId(orderId, userId);
+
+        List<Review> reviews = reviewRepository.findAllByOrderIdAndUserIdOrderByCreatedAtAsc(orderId, userId);
+
+        return reviews.stream()
+                .map(this::toReviewResponse)
+                .toList();
+    }
+
+    @Override
+    public ReviewResponse updateReview(UUID userId, UUID reviewId, UpdateReviewRequest request) {
+        Review review = reviewRepository.findByIdAndUserId(reviewId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.REVIEW_NOT_FOUND));
+
+        review.setRating(request.rating());
+        review.setComment(request.comment());
+
+        updateProductRatingSummary(review.getProduct().getId());
+
+        return toReviewResponse(review);
+    }
+
+    private void updateProductRatingSummary(UUID productId) {
+        RatingSummary summary = reviewRepository.calculateRatingSummary(productId);
 
         int totalReviews = Optional.ofNullable(summary)
                 .map(RatingSummary::getTotalReviews)
@@ -85,11 +119,12 @@ public class ReviewServiceImpl implements ReviewService {
                 .orElse(BigDecimal.ZERO.setScale(2, RoundingMode.HALF_UP));
 
         productService.updateRatingSummary(productId, totalReviews, averageRating);
+    }
 
-        // Construct response
+    private ReviewResponse toReviewResponse(Review review) {
+        Product product = review.getProduct();
         String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
         ReviewProductResponse productResponse = reviewMapper.toProductResponse(product, imageUrl);
-
-        return reviewMapper.toResponse(savedReview, productResponse);
+        return reviewMapper.toResponse(review, productResponse);
     }
 }
