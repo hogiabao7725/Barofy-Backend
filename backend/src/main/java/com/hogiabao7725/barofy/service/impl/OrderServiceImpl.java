@@ -204,6 +204,12 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean hasProduct(UUID orderId, UUID productId) {
+        return orderItemRepository.existsByOrderIdAndProductId(orderId, productId);
+    }
+
+    @Override
     @Transactional
     public Order save(Order order) {
         return orderRepository.save(order);

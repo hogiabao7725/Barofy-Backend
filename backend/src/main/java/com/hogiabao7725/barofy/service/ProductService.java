@@ -7,6 +7,7 @@ import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Product;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
@@ -30,8 +31,12 @@ public interface ProductService {
     // Internal
     Product getActiveEntityById(UUID id);
 
+    Product getEntityById(UUID id);
+
     void deductStock(UUID productId, int quantity);
 
     void restoreStock(UUID productId, int quantity);
+
+    void updateRatingSummary(UUID productId, Integer totalReviews, BigDecimal averageRating);
 }
 
