@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.controller;
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.dto.review.request.CreateReviewRequest;
 import com.hogiabao7725.barofy.dto.review.request.UpdateReviewRequest;
+import com.hogiabao7725.barofy.dto.review.response.ReviewItemResponse;
 import com.hogiabao7725.barofy.dto.review.response.ReviewResponse;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.ReviewService;
@@ -66,5 +67,11 @@ public class ReviewController {
     ) {
         reviewService.deleteReview(principal.id(), id);
         return ApiResponse.success("Review deleted successfully");
+    }
+
+    @GetMapping("/products/{productId}")
+    public ApiResponse<List<ReviewItemResponse>> getProductReviews(@PathVariable UUID productId) {
+        List<ReviewItemResponse> response = reviewService.getProductReviews(productId);
+        return ApiResponse.success("Product reviews retrieved successfully", response);
     }
 }

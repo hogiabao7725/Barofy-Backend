@@ -3,8 +3,10 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.dto.review.model.RatingSummary;
 import com.hogiabao7725.barofy.dto.review.request.CreateReviewRequest;
 import com.hogiabao7725.barofy.dto.review.request.UpdateReviewRequest;
+import com.hogiabao7725.barofy.dto.review.response.ReviewItemResponse;
 import com.hogiabao7725.barofy.dto.review.response.ReviewProductResponse;
 import com.hogiabao7725.barofy.dto.review.response.ReviewResponse;
+import com.hogiabao7725.barofy.dto.review.response.ReviewerResponse;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.Review;
@@ -119,6 +121,21 @@ public class ReviewServiceImpl implements ReviewService {
         updateProductRatingSummary(productId);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ReviewItemResponse> getProductReviews(UUID productId) {
+        Product product = productService.getEntityById(productId);
+        if (!product.isActive()) {
+            throw new AppException(ErrorCode.PRODUCT_NOT_FOUND);
+        }
+
+        List<Review> reviews = reviewRepository.findAllByProductIdOrderByCreatedAtDesc(productId);
+
+        return reviews.stream()
+                .map(this::toReviewItemResponse)
+                .toList();
+    }
+
     private void updateProductRatingSummary(UUID productId) {
         RatingSummary summary = reviewRepository.calculateRatingSummary(productId);
 
@@ -140,5 +157,14 @@ public class ReviewServiceImpl implements ReviewService {
         String imageUrl = objectStorageService.getPublicUrl(product.getThumbnailKey());
         ReviewProductResponse productResponse = reviewMapper.toProductResponse(product, imageUrl);
         return reviewMapper.toResponse(review, productResponse);
+    }
+
+    private ReviewItemResponse toReviewItemResponse(Review review) {
+        User user = review.getUser();
+        String avatarUrl = user.getImageKey() != null
+                ? objectStorageService.getPublicUrl(user.getImageKey())
+                : null;
+        ReviewerResponse reviewerResponse = reviewMapper.toReviewerResponse(user, avatarUrl);
+        return reviewMapper.toItemResponse(review, reviewerResponse);
     }
 }

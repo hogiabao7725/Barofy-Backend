@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.dto.review.model.RatingSummary;
 import com.hogiabao7725.barofy.dto.review.request.CreateReviewRequest;
 import com.hogiabao7725.barofy.dto.review.request.UpdateReviewRequest;
+import com.hogiabao7725.barofy.dto.review.response.ReviewItemResponse;
 import com.hogiabao7725.barofy.dto.review.response.ReviewResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Order;
@@ -542,6 +543,130 @@ class ReviewServiceImplTest {
             verify(reviewRepository, never()).delete(any());
             verify(reviewRepository, never()).calculateRatingSummary(any());
             verify(productService, never()).updateRatingSummary(any(), any(), any());
+        }
+    }
+
+    @Nested
+    @DisplayName("getProductReviews Tests")
+    class GetProductReviewsTests {
+
+        @Test
+        @DisplayName("Successfully retrieves public reviews for active product with reviewer details")
+        void getProductReviews_success() {
+            // Arrange
+            UUID reviewId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            sampleUser.setImageKey("avatars/john.png");
+
+            Review review = Review.builder()
+                    .id(reviewId)
+                    .user(sampleUser)
+                    .order(sampleOrder)
+                    .product(sampleProduct)
+                    .rating(5)
+                    .comment("Sản phẩm rất tốt")
+                    .build();
+            ReflectionTestUtils.setField(review, "createdAt", now);
+
+            when(productService.getEntityById(productId)).thenReturn(sampleProduct);
+            when(reviewRepository.findAllByProductIdOrderByCreatedAtDesc(productId)).thenReturn(List.of(review));
+            when(objectStorageService.getPublicUrl("avatars/john.png")).thenReturn("https://pub-cdn.barofy.com/avatars/john.png");
+
+            // Act
+            List<ReviewItemResponse> result = reviewService.getProductReviews(productId);
+
+            // Assert
+            assertThat(result).hasSize(1);
+            ReviewItemResponse item = result.getFirst();
+            assertThat(item.id()).isEqualTo(reviewId);
+            assertThat(item.rating()).isEqualTo(5);
+            assertThat(item.comment()).isEqualTo("Sản phẩm rất tốt");
+            assertThat(item.createdAt()).isEqualTo(now);
+            assertThat(item.reviewer()).isNotNull();
+            assertThat(item.reviewer().id()).isEqualTo(userId);
+            assertThat(item.reviewer().fullName()).isEqualTo("John Doe");
+            assertThat(item.reviewer().avatarUrl()).isEqualTo("https://pub-cdn.barofy.com/avatars/john.png");
+
+            verify(productService).getEntityById(productId);
+            verify(reviewRepository).findAllByProductIdOrderByCreatedAtDesc(productId);
+        }
+
+        @Test
+        @DisplayName("Successfully retrieves reviews when reviewer has no avatar")
+        void getProductReviews_success_whenUserHasNoAvatar() {
+            // Arrange
+            UUID reviewId = UUID.randomUUID();
+            Instant now = Instant.now();
+
+            sampleUser.setImageKey(null);
+
+            Review review = Review.builder()
+                    .id(reviewId)
+                    .user(sampleUser)
+                    .order(sampleOrder)
+                    .product(sampleProduct)
+                    .rating(4)
+                    .comment("Giao hàng nhanh")
+                    .build();
+            ReflectionTestUtils.setField(review, "createdAt", now);
+
+            when(productService.getEntityById(productId)).thenReturn(sampleProduct);
+            when(reviewRepository.findAllByProductIdOrderByCreatedAtDesc(productId)).thenReturn(List.of(review));
+
+            // Act
+            List<ReviewItemResponse> result = reviewService.getProductReviews(productId);
+
+            // Assert
+            assertThat(result).hasSize(1);
+            ReviewItemResponse item = result.getFirst();
+            assertThat(item.reviewer().avatarUrl()).isNull();
+            verify(objectStorageService, never()).getPublicUrl(any());
+        }
+
+        @Test
+        @DisplayName("Throws PRODUCT_NOT_FOUND when product does not exist")
+        void getProductReviews_throwsProductNotFound_whenProductDoesNotExist() {
+            // Arrange
+            when(productService.getEntityById(productId))
+                    .thenThrow(new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+
+            // Act & Assert
+            assertThatThrownBy(() -> reviewService.getProductReviews(productId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.PRODUCT_NOT_FOUND));
+
+            verify(reviewRepository, never()).findAllByProductIdOrderByCreatedAtDesc(any());
+        }
+
+        @Test
+        @DisplayName("Throws PRODUCT_NOT_FOUND when product is inactive")
+        void getProductReviews_throwsProductNotFound_whenProductIsInactive() {
+            // Arrange
+            sampleProduct.setActive(false);
+            when(productService.getEntityById(productId)).thenReturn(sampleProduct);
+
+            // Act & Assert
+            assertThatThrownBy(() -> reviewService.getProductReviews(productId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.PRODUCT_NOT_FOUND));
+
+            verify(reviewRepository, never()).findAllByProductIdOrderByCreatedAtDesc(any());
+        }
+
+        @Test
+        @DisplayName("Returns empty list when active product has no reviews")
+        void getProductReviews_returnsEmptyList_whenNoReviews() {
+            // Arrange
+            when(productService.getEntityById(productId)).thenReturn(sampleProduct);
+            when(reviewRepository.findAllByProductIdOrderByCreatedAtDesc(productId)).thenReturn(List.of());
+
+            // Act
+            List<ReviewItemResponse> result = reviewService.getProductReviews(productId);
+
+            // Assert
+            assertThat(result).isNotNull().isEmpty();
+            verify(reviewRepository).findAllByProductIdOrderByCreatedAtDesc(productId);
         }
     }
 }

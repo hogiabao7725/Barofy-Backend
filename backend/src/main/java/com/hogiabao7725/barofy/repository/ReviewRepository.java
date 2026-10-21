@@ -21,6 +21,9 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     @EntityGraph(attributePaths = {"product"})
     List<Review> findAllByOrderIdAndUserIdOrderByCreatedAtAsc(UUID orderId, UUID userId);
 
+    @EntityGraph(attributePaths = {"user"})
+    List<Review> findAllByProductIdOrderByCreatedAtDesc(UUID productId);
+
     @Query("""
         SELECT
             COUNT(r) AS totalReviews,

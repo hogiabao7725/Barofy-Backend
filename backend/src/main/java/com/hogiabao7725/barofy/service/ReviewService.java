@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service;
 
 import com.hogiabao7725.barofy.dto.review.request.CreateReviewRequest;
 import com.hogiabao7725.barofy.dto.review.request.UpdateReviewRequest;
+import com.hogiabao7725.barofy.dto.review.response.ReviewItemResponse;
 import com.hogiabao7725.barofy.dto.review.response.ReviewResponse;
 
 import java.util.List;
@@ -16,4 +17,6 @@ public interface ReviewService {
     ReviewResponse updateReview(UUID userId, UUID reviewId, UpdateReviewRequest request);
 
     void deleteReview(UUID userId, UUID reviewId);
+
+    List<ReviewItemResponse> getProductReviews(UUID productId);
 }
