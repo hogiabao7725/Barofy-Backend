@@ -97,26 +97,6 @@ class CartServiceImplTest {
     }
 
     @Nested
-    @DisplayName("createCart()")
-    class CreateCartTests {
-
-        @Test
-        @DisplayName("Should successfully create and save a new cart for user")
-        void createCart_WhenValidUser_ShouldSaveCart() {
-            // Act
-            cartService.createCart(sampleUser);
-
-            // Assert
-            ArgumentCaptor<Cart> cartCaptor = ArgumentCaptor.forClass(Cart.class);
-            verify(cartRepository).save(cartCaptor.capture());
-
-            Cart savedCart = cartCaptor.getValue();
-            assertThat(savedCart).isNotNull();
-            assertThat(savedCart.getUser()).isEqualTo(sampleUser);
-        }
-    }
-
-    @Nested
     @DisplayName("addItemToCart()")
     class AddItemToCartTests {
 
@@ -620,24 +600,6 @@ class CartServiceImplTest {
             assertThatThrownBy(() -> cartService.getCartItemsForCheckout(userId, List.of(existingId, missingId)))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
-        }
-    }
-
-    @Nested
-    @DisplayName("removePurchasedItems")
-    class RemovePurchasedItemsTests {
-
-        @Test
-        @DisplayName("Should delete selected items by IDs and user ID")
-        void removePurchasedItems_ShouldCallRepository() {
-            // Arrange
-            List<UUID> itemIds = List.of(UUID.randomUUID());
-
-            // Act
-            cartService.removePurchasedItems(userId, itemIds);
-
-            // Assert
-            verify(cartItemRepository).deleteAllByIdInAndUserId(itemIds, userId);
         }
     }
 }

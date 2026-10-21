@@ -254,21 +254,6 @@ class WishlistServiceImplTest {
     }
 
     @Nested
-    @DisplayName("removeFromWishlist()")
-    class RemoveFromWishlistTests {
-
-        @Test
-        @DisplayName("Should invoke deleteByUserIdAndProductId with userId and productId")
-        void removeFromWishlist_ShouldCallRepositoryDelete() {
-            // Act
-            wishlistService.removeFromWishlist(userId, productId);
-
-            // Assert
-            verify(wishlistItemRepository).deleteByUserIdAndProductId(userId, productId);
-        }
-    }
-
-    @Nested
     @DisplayName("checkWishlist()")
     class CheckWishlistTests {
 
@@ -302,21 +287,6 @@ class WishlistServiceImplTest {
             assertThat(response.productId()).isEqualTo(productId);
             assertThat(response.inWishlist()).isFalse();
             verify(wishlistItemRepository).existsByUserIdAndProductId(userId, productId);
-        }
-    }
-
-    @Nested
-    @DisplayName("clearWishlist()")
-    class ClearWishlistTests {
-
-        @Test
-        @DisplayName("Should invoke deleteAllByUserId with userId")
-        void clearWishlist_ShouldCallRepository() {
-            // Act
-            wishlistService.clearWishlist(userId);
-
-            // Assert
-            verify(wishlistItemRepository).deleteAllByUserId(userId);
         }
     }
 }

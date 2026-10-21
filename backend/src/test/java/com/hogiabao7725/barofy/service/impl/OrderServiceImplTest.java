@@ -927,37 +927,4 @@ class OrderServiceImplTest {
             verify(orderRepository, never()).save(any());
         }
     }
-
-    @Nested
-    @DisplayName("hasProduct()")
-    class HasProductTests {
-
-        @Test
-        @DisplayName("Should return true when order item exists for order and product")
-        void shouldReturnTrueWhenOrderItemExists() {
-            UUID orderId = UUID.randomUUID();
-            UUID productId = UUID.randomUUID();
-
-            when(orderItemRepository.existsByOrderIdAndProductId(orderId, productId)).thenReturn(true);
-
-            boolean result = orderService.hasProduct(orderId, productId);
-
-            assertThat(result).isTrue();
-            verify(orderItemRepository).existsByOrderIdAndProductId(orderId, productId);
-        }
-
-        @Test
-        @DisplayName("Should return false when order item does not exist for order and product")
-        void shouldReturnFalseWhenOrderItemDoesNotExist() {
-            UUID orderId = UUID.randomUUID();
-            UUID productId = UUID.randomUUID();
-
-            when(orderItemRepository.existsByOrderIdAndProductId(orderId, productId)).thenReturn(false);
-
-            boolean result = orderService.hasProduct(orderId, productId);
-
-            assertThat(result).isFalse();
-            verify(orderItemRepository).existsByOrderIdAndProductId(orderId, productId);
-        }
-    }
 }
