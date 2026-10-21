@@ -93,6 +93,7 @@ public class ReviewServiceImpl implements ReviewService {
     }
 
     @Override
+    @Transactional
     public ReviewResponse updateReview(UUID userId, UUID reviewId, UpdateReviewRequest request) {
         Review review = reviewRepository.findByIdAndUserId(reviewId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.REVIEW_NOT_FOUND));
@@ -103,6 +104,19 @@ public class ReviewServiceImpl implements ReviewService {
         updateProductRatingSummary(review.getProduct().getId());
 
         return toReviewResponse(review);
+    }
+
+    @Override
+    @Transactional
+    public void deleteReview(UUID userId, UUID reviewId) {
+        Review review = reviewRepository.findByIdAndUserId(reviewId, userId)
+                .orElseThrow(() -> new AppException(ErrorCode.REVIEW_NOT_FOUND));
+
+        UUID productId = review.getProduct().getId();
+
+        reviewRepository.delete(review);
+
+        updateProductRatingSummary(productId);
     }
 
     private void updateProductRatingSummary(UUID productId) {

@@ -468,4 +468,80 @@ class ReviewServiceImplTest {
             verify(productService).updateRatingSummary(productId, 1, new BigDecimal("4.00"));
         }
     }
+
+    @Nested
+    @DisplayName("deleteReview Tests")
+    class DeleteReviewTests {
+
+        private UUID reviewId;
+        private Review existingReview;
+
+        @BeforeEach
+        void setUp() {
+            reviewId = UUID.randomUUID();
+            existingReview = Review.builder()
+                    .id(reviewId)
+                    .user(sampleUser)
+                    .order(sampleOrder)
+                    .product(sampleProduct)
+                    .rating(5)
+                    .comment("Rất tuyệt vời")
+                    .build();
+        }
+
+        @Test
+        @DisplayName("Successfully deletes review and updates product rating summary with remaining reviews")
+        void deleteReview_success() {
+            // Arrange
+            RatingSummary remainingSummary = createRatingSummary(2L, 4.5);
+
+            when(reviewRepository.findByIdAndUserId(reviewId, userId)).thenReturn(Optional.of(existingReview));
+            when(reviewRepository.calculateRatingSummary(productId)).thenReturn(remainingSummary);
+
+            // Act
+            reviewService.deleteReview(userId, reviewId);
+
+            // Assert
+            verify(reviewRepository).findByIdAndUserId(reviewId, userId);
+            verify(reviewRepository).delete(existingReview);
+            verify(reviewRepository).calculateRatingSummary(productId);
+            verify(productService).updateRatingSummary(productId, 2, new BigDecimal("4.50"));
+        }
+
+        @Test
+        @DisplayName("Successfully deletes review and resets product rating to 0 when last review deleted")
+        void deleteReview_success_resetsProductRating_whenLastReviewDeleted() {
+            // Arrange
+            RatingSummary emptySummary = createRatingSummary(0L, 0.0);
+
+            when(reviewRepository.findByIdAndUserId(reviewId, userId)).thenReturn(Optional.of(existingReview));
+            when(reviewRepository.calculateRatingSummary(productId)).thenReturn(emptySummary);
+
+            // Act
+            reviewService.deleteReview(userId, reviewId);
+
+            // Assert
+            verify(reviewRepository).findByIdAndUserId(reviewId, userId);
+            verify(reviewRepository).delete(existingReview);
+            verify(reviewRepository).calculateRatingSummary(productId);
+            verify(productService).updateRatingSummary(productId, 0, new BigDecimal("0.00"));
+        }
+
+        @Test
+        @DisplayName("Throws REVIEW_NOT_FOUND when review does not exist or does not belong to user")
+        void deleteReview_throwsReviewNotFound_whenNotFoundOrNotOwned() {
+            // Arrange
+            when(reviewRepository.findByIdAndUserId(reviewId, userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> reviewService.deleteReview(userId, reviewId))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.REVIEW_NOT_FOUND));
+
+            verify(reviewRepository).findByIdAndUserId(reviewId, userId);
+            verify(reviewRepository, never()).delete(any());
+            verify(reviewRepository, never()).calculateRatingSummary(any());
+            verify(productService, never()).updateRatingSummary(any(), any(), any());
+        }
+    }
 }

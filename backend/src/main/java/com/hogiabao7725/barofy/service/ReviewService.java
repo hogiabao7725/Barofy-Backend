@@ -14,4 +14,6 @@ public interface ReviewService {
     List<ReviewResponse> getReviewsByOrderId(UUID userId, UUID orderId);
 
     ReviewResponse updateReview(UUID userId, UUID reviewId, UpdateReviewRequest request);
+
+    void deleteReview(UUID userId, UUID reviewId);
 }
