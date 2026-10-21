@@ -15,9 +15,11 @@ import com.hogiabao7725.barofy.enums.PaymentMethod;
 import com.hogiabao7725.barofy.enums.PaymentStatus;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
+import com.hogiabao7725.barofy.dto.review.model.OrderReviewCount;
 import com.hogiabao7725.barofy.mapper.OrderMapper;
 import com.hogiabao7725.barofy.repository.OrderItemRepository;
 import com.hogiabao7725.barofy.repository.OrderRepository;
+import com.hogiabao7725.barofy.repository.ReviewRepository;
 import com.hogiabao7725.barofy.service.AddressService;
 import com.hogiabao7725.barofy.service.CartService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
@@ -50,6 +52,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -64,6 +67,9 @@ class OrderServiceImplTest {
 
     @Mock
     private OrderItemRepository orderItemRepository;
+
+    @Mock
+    private ReviewRepository reviewRepository;
 
     @Mock
     private AddressService addressService;
@@ -454,6 +460,38 @@ class OrderServiceImplTest {
             // Assert zero calls to orderItemRepository
             verifyNoInteractions(orderItemRepository);
         }
+
+        @Test
+        @DisplayName("Should return hasReviewed true when delivered order has all items reviewed")
+        void shouldReturnHasReviewedTrue_whenDeliveredOrderHasAllItemsReviewed() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-20261014-DELIV")
+                    .status(OrderStatus.DELIVERED)
+                    .totalAmount(new BigDecimal("500000"))
+                    .totalItems(2)
+                    .firstItemName("Áo thun")
+                    .firstItemImage("products/shirt.jpg")
+                    .build();
+
+            OrderReviewCount reviewCount = mock(OrderReviewCount.class);
+            when(reviewCount.getOrderId()).thenReturn(orderId);
+            when(reviewCount.getReviewCount()).thenReturn(2L);
+
+            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(order));
+            when(reviewRepository.countReviewsByOrderIds(List.of(orderId))).thenReturn(List.of(reviewCount));
+            when(objectStorageService.getPublicUrl("products/shirt.jpg")).thenReturn("https://cdn.example.com/shirt.jpg");
+
+            // Act
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+
+            // Assert
+            assertThat(result).hasSize(1);
+            assertThat(result.getFirst().hasReviewed()).isTrue();
+            verify(reviewRepository).countReviewsByOrderIds(List.of(orderId));
+        }
     }
 
     @Nested
@@ -550,6 +588,110 @@ class OrderServiceImplTest {
                     .isEqualTo(ErrorCode.ORDER_NOT_FOUND);
 
             verifyNoInteractions(orderItemRepository);
+        }
+
+        @Test
+        @DisplayName("Should return hasReviewed true when delivered order has all items reviewed")
+        void shouldReturnHasReviewedTrue_whenDeliveredOrderHasAllItemsReviewed() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-20261014-DELIV")
+                    .status(OrderStatus.DELIVERED)
+                    .paymentMethod(PaymentMethod.COD)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .shippingFullName("Hồ Gia Bảo")
+                    .shippingPhoneNumber("+84901234567")
+                    .shippingStreetAddress("123 Nguyễn Huệ")
+                    .shippingWard("Phường Bến Nghé")
+                    .shippingState("Quận 1")
+                    .shippingCity("TP.HCM")
+                    .shippingZipCode("70000")
+                    .subtotalAmount(new BigDecimal("100000"))
+                    .shippingFee(BigDecimal.ZERO)
+                    .taxAmount(BigDecimal.ZERO)
+                    .totalAmount(new BigDecimal("100000"))
+                    .totalItems(1)
+                    .firstItemName("Áo thun")
+                    .firstItemImage("products/shirt.jpg")
+                    .build();
+
+            OrderItem item = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order)
+                    .product(sampleProduct)
+                    .productName("Áo thun")
+                    .price(new BigDecimal("100000"))
+                    .quantity(1)
+                    .subtotal(new BigDecimal("100000"))
+                    .productImage("products/shirt.jpg")
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item));
+            when(objectStorageService.getPublicUrl("products/shirt.jpg")).thenReturn("https://cdn.example.com/shirt.jpg");
+            when(reviewRepository.countByOrderId(orderId)).thenReturn(1L);
+
+            // Act
+            OrderDetailResponse response = orderService.getOrderDetail(userId, orderId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.hasReviewed()).isTrue();
+            verify(reviewRepository).countByOrderId(orderId);
+        }
+
+        @Test
+        @DisplayName("Should return hasReviewed false when delivered order has only partial items reviewed")
+        void shouldReturnHasReviewedFalse_whenDeliveredOrderHasPartialReviews() {
+            // Arrange
+            UUID orderId = UUID.randomUUID();
+            Order order = Order.builder()
+                    .id(orderId)
+                    .orderNumber("ORD-20261014-DELIV")
+                    .status(OrderStatus.DELIVERED)
+                    .paymentMethod(PaymentMethod.COD)
+                    .paymentStatus(PaymentStatus.PAID)
+                    .shippingFullName("Hồ Gia Bảo")
+                    .shippingPhoneNumber("+84901234567")
+                    .shippingStreetAddress("123 Nguyễn Huệ")
+                    .shippingWard("Phường Bến Nghé")
+                    .shippingState("Quận 1")
+                    .shippingCity("TP.HCM")
+                    .shippingZipCode("70000")
+                    .subtotalAmount(new BigDecimal("200000"))
+                    .shippingFee(BigDecimal.ZERO)
+                    .taxAmount(BigDecimal.ZERO)
+                    .totalAmount(new BigDecimal("200000"))
+                    .totalItems(2)
+                    .firstItemName("Áo thun")
+                    .firstItemImage("products/shirt.jpg")
+                    .build();
+
+            OrderItem item = OrderItem.builder()
+                    .id(UUID.randomUUID())
+                    .order(order)
+                    .product(sampleProduct)
+                    .productName("Áo thun")
+                    .price(new BigDecimal("100000"))
+                    .quantity(1)
+                    .subtotal(new BigDecimal("100000"))
+                    .productImage("products/shirt.jpg")
+                    .build();
+
+            when(orderRepository.findByIdAndUserId(orderId, userId)).thenReturn(Optional.of(order));
+            when(orderItemRepository.findByOrderIdOrderByIdAsc(orderId)).thenReturn(List.of(item));
+            when(objectStorageService.getPublicUrl("products/shirt.jpg")).thenReturn("https://cdn.example.com/shirt.jpg");
+            when(reviewRepository.countByOrderId(orderId)).thenReturn(1L);
+
+            // Act
+            OrderDetailResponse response = orderService.getOrderDetail(userId, orderId);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.hasReviewed()).isFalse();
+            verify(reviewRepository).countByOrderId(orderId);
         }
     }
 
