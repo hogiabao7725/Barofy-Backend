@@ -21,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -147,6 +148,13 @@ public class ProductServiceImpl implements ProductService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public Product getEntityById(UUID id) {
+        return productRepository.findById(id)
+                .orElseThrow(() -> new AppException(ErrorCode.PRODUCT_NOT_FOUND));
+    }
+
+    @Override
     @Transactional
     public void deductStock(UUID productId, int quantity) {
         int updatedRows = productRepository.deductStock(productId, quantity);
@@ -162,6 +170,12 @@ public class ProductServiceImpl implements ProductService {
         if (updatedRows < 1) {
             throw new AppException(ErrorCode.PRODUCT_NOT_FOUND);
         }
+    }
+
+    @Override
+    @Transactional
+    public void updateRatingSummary(UUID productId, Integer totalReviews, BigDecimal averageRating) {
+        productRepository.updateRatingSummary(productId, totalReviews, averageRating);
     }
 
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {

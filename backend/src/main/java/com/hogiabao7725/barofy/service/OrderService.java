@@ -23,6 +23,8 @@ public interface OrderService {
     // Internals
     Order getEntityByIdAndUserId(UUID orderId, UUID userId);
 
+    boolean hasProduct(UUID orderId, UUID productId);
+
     Order save(Order order);
 
     List<UUID> getExpiredPendingOrderIds(Instant cutoffTime);

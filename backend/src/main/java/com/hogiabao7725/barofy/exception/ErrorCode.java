@@ -66,7 +66,13 @@ public enum ErrorCode {
     // === Payment / Webhook ===
     PAYMENT_INTENT_CREATION_FAILED("Failed to create Stripe payment intent", HttpStatus.INTERNAL_SERVER_ERROR),
     PAYMENT_WEBHOOK_SIGNATURE_INVALID("Invalid Stripe webhook signature", HttpStatus.BAD_REQUEST),
-    PAYMENT_WEBHOOK_PAYLOAD_INVALID("Invalid Stripe webhook payload", HttpStatus.BAD_REQUEST);
+    PAYMENT_WEBHOOK_PAYLOAD_INVALID("Invalid Stripe webhook payload", HttpStatus.BAD_REQUEST),
+
+    // === Review ===
+    ORDER_NOT_DELIVERED("Only delivered orders can be reviewed", HttpStatus.BAD_REQUEST),
+    PRODUCT_NOT_IN_ORDER("Product was not purchased in this order", HttpStatus.BAD_REQUEST),
+    REVIEW_ALREADY_EXISTS("You have already reviewed this product for this order", HttpStatus.CONFLICT),
+    REVIEW_NOT_FOUND("Review not found", HttpStatus.NOT_FOUND);
 
     private final String defaultMessage;
     private final HttpStatus httpStatus;

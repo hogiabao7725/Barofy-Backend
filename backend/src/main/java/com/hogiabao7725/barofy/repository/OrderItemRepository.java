@@ -9,5 +9,7 @@ import java.util.UUID;
 public interface OrderItemRepository extends JpaRepository<OrderItem, UUID> {
 
     List<OrderItem> findByOrderIdOrderByIdAsc(UUID orderId);
+
+    boolean existsByOrderIdAndProductId(UUID orderId, UUID productId);
 }
 

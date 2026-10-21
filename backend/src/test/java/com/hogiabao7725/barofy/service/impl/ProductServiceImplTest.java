@@ -499,6 +499,61 @@ class ProductServiceImplTest {
     }
 
     @Nested
+    @DisplayName("getEntityById()")
+    class GetEntityByIdTests {
+
+        @Test
+        @DisplayName("Should return Product entity when found by id")
+        void shouldReturnProductWhenFound() {
+            UUID productId = UUID.randomUUID();
+            Product product = Product.builder()
+                    .id(productId)
+                    .name("Test Product")
+                    .build();
+
+            when(productRepository.findById(productId)).thenReturn(Optional.of(product));
+
+            Product result = productService.getEntityById(productId);
+
+            assertThat(result).isNotNull();
+            assertThat(result.getId()).isEqualTo(productId);
+            assertThat(result.getName()).isEqualTo("Test Product");
+            verify(productRepository).findById(productId);
+        }
+
+        @Test
+        @DisplayName("Should throw PRODUCT_NOT_FOUND when product does not exist")
+        void shouldThrowWhenNotFound() {
+            UUID productId = UUID.randomUUID();
+
+            when(productRepository.findById(productId)).thenReturn(Optional.empty());
+
+            assertThatThrownBy(() -> productService.getEntityById(productId))
+                    .isInstanceOf(AppException.class)
+                    .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PRODUCT_NOT_FOUND);
+
+            verify(productRepository).findById(productId);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateRatingSummary()")
+    class UpdateRatingSummaryTests {
+
+        @Test
+        @DisplayName("Should delegate to productRepository.updateRatingSummary")
+        void shouldDelegateToRepository() {
+            UUID productId = UUID.randomUUID();
+            Integer totalReviews = 5;
+            BigDecimal averageRating = new BigDecimal("4.50");
+
+            productService.updateRatingSummary(productId, totalReviews, averageRating);
+
+            verify(productRepository).updateRatingSummary(productId, totalReviews, averageRating);
+        }
+    }
+
+    @Nested
     @DisplayName("getProductByIdForAdmin()")
     class GetProductByIdForAdminTests {
 

@@ -7,6 +7,7 @@ import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemPreviewResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
+import com.hogiabao7725.barofy.dto.review.model.OrderReviewCount;
 import com.hogiabao7725.barofy.entity.CartItem;
 import com.hogiabao7725.barofy.entity.Order;
 import com.hogiabao7725.barofy.entity.OrderItem;
@@ -19,6 +20,7 @@ import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.OrderMapper;
 import com.hogiabao7725.barofy.repository.OrderItemRepository;
 import com.hogiabao7725.barofy.repository.OrderRepository;
+import com.hogiabao7725.barofy.repository.ReviewRepository;
 import com.hogiabao7725.barofy.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -29,9 +31,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -42,6 +47,7 @@ public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
+    private final ReviewRepository reviewRepository;
     private final AddressService addressService;
     private final CartService cartService;
     private final ProductService productService;
@@ -85,14 +91,28 @@ public class OrderServiceImpl implements OrderService {
     @Transactional(readOnly = true)
     public List<OrderSummaryResponse> getMyOrders(UUID userId) {
         List<Order> orders = orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+
+        List<UUID> deliveredOrderIds = orders.stream()
+                .filter(order -> order.getStatus() == OrderStatus.DELIVERED)
+                .map(Order::getId)
+                .toList();
+
+        Map<UUID, Long> reviewCountMap = deliveredOrderIds.isEmpty()
+                ? Collections.emptyMap()
+                : reviewRepository.countReviewsByOrderIds(deliveredOrderIds).stream()
+                        .collect(Collectors.toMap(OrderReviewCount::getOrderId, OrderReviewCount::getReviewCount));
+
         return orders.stream()
                 .map(order -> {
+                    boolean hasReviewed = order.getStatus() == OrderStatus.DELIVERED
+                            && reviewCountMap.getOrDefault(order.getId(), 0L) >= order.getTotalItems();
+
                     OrderItemPreviewResponse preview = new OrderItemPreviewResponse(
                             order.getTotalItems(),
                             order.getFirstItemName(),
                             objectStorageService.getPublicUrl(order.getFirstItemImage())
                     );
-                    return orderMapper.toSummaryResponse(order, preview, false);
+                    return orderMapper.toSummaryResponse(order, preview, hasReviewed);
                 })
                 .toList();
     }
@@ -103,6 +123,9 @@ public class OrderServiceImpl implements OrderService {
         Order order = orderRepository.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
 
+        boolean hasReviewed = order.getStatus() == OrderStatus.DELIVERED
+                && reviewRepository.countByOrderId(orderId) >= order.getTotalItems();
+
         List<OrderItem> items = orderItemRepository.findByOrderIdOrderByIdAsc(orderId);
         List<OrderItemResponse> itemResponses = items.stream()
                 .map(item -> orderMapper.toItemResponse(
@@ -111,7 +134,7 @@ public class OrderServiceImpl implements OrderService {
                 ))
                 .toList();
 
-        return orderMapper.toDetailResponse(order, itemResponses, false);
+        return orderMapper.toDetailResponse(order, itemResponses, hasReviewed);
     }
 
     @Override
@@ -201,6 +224,12 @@ public class OrderServiceImpl implements OrderService {
     public Order getEntityByIdAndUserId(UUID orderId, UUID userId) {
         return orderRepository.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean hasProduct(UUID orderId, UUID productId) {
+        return orderItemRepository.existsByOrderIdAndProductId(orderId, productId);
     }
 
     @Override
