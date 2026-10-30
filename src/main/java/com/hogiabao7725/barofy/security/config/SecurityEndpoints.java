@@ -33,7 +33,8 @@ public class SecurityEndpoints {
             "/products/**",
             "/categories",
             "/categories/**",
-            "/reviews/products/**"
+            "/reviews/products/**",
+            "/configs/**"
     };
 
     public static final String[] ADMIN_URLS = {

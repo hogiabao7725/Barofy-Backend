@@ -20,6 +20,8 @@ import com.hogiabao7725.barofy.mapper.OrderMapper;
 import com.hogiabao7725.barofy.repository.OrderItemRepository;
 import com.hogiabao7725.barofy.repository.OrderRepository;
 import com.hogiabao7725.barofy.repository.ReviewRepository;
+import com.hogiabao7725.barofy.dto.config.model.PricingPolicy;
+import com.hogiabao7725.barofy.service.SystemSettingService;
 import com.hogiabao7725.barofy.service.AddressService;
 import com.hogiabao7725.barofy.service.CartService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
@@ -52,6 +54,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -80,8 +83,10 @@ class OrderServiceImplTest {
     @Mock
     private ProductService productService;
 
+    private final SystemSettingService systemSettingService = mock(SystemSettingService.class);
+
     @Spy
-    private OrderPricingCalculator orderPricingCalculator = new OrderPricingCalculator();
+    private OrderPricingCalculator orderPricingCalculator = new OrderPricingCalculator(systemSettingService);
 
     @Mock
     private UserService userService;
@@ -108,6 +113,7 @@ class OrderServiceImplTest {
 
     @BeforeEach
     void setUp() {
+        lenient().when(systemSettingService.getPricingPolicy()).thenReturn(PricingPolicy.DEFAULT);
         userId = UUID.randomUUID();
         addressId = UUID.randomUUID();
         cartItemId = UUID.randomUUID();

@@ -1,25 +1,36 @@
 package com.hogiabao7725.barofy.service;
 
+import com.hogiabao7725.barofy.dto.config.model.PricingPolicy;
 import com.hogiabao7725.barofy.dto.order.model.OrderPricing;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.when;
 
+@ExtendWith(MockitoExtension.class)
 class OrderPricingCalculatorTest {
+
+    @Mock
+    private SystemSettingService systemSettingService;
 
     private OrderPricingCalculator calculator;
 
     @BeforeEach
     void setUp() {
-        calculator = new OrderPricingCalculator();
+        lenient().when(systemSettingService.getPricingPolicy()).thenReturn(PricingPolicy.DEFAULT);
+        calculator = new OrderPricingCalculator(systemSettingService);
     }
 
     @Nested
@@ -34,7 +45,7 @@ class OrderPricingCalculatorTest {
             OrderPricing pricing = calculator.calculate(subtotal);
 
             assertThat(pricing.subtotalAmount()).isEqualByComparingTo("500000");
-            assertThat(pricing.shippingFee()).isEqualByComparingTo(OrderPricingCalculator.BASE_SHIPPING_FEE);
+            assertThat(pricing.shippingFee()).isEqualByComparingTo(PricingPolicy.DEFAULT.baseShippingFee());
             assertThat(pricing.taxAmount()).isEqualByComparingTo("35000"); // 500k * 7%
             assertThat(pricing.totalAmount()).isEqualByComparingTo("565000"); // 500k + 30k + 35k
         }
@@ -47,7 +58,7 @@ class OrderPricingCalculatorTest {
             OrderPricing pricing = calculator.calculate(subtotal);
 
             assertThat(pricing.subtotalAmount()).isEqualByComparingTo("1000000");
-            assertThat(pricing.shippingFee()).isEqualByComparingTo(OrderPricingCalculator.DISCOUNTED_SHIPPING_FEE);
+            assertThat(pricing.shippingFee()).isEqualByComparingTo(PricingPolicy.DEFAULT.discountedShippingFee());
             assertThat(pricing.taxAmount()).isEqualByComparingTo("70000"); // 1M * 7%
             assertThat(pricing.totalAmount()).isEqualByComparingTo("1085000"); // 1M + 15k + 70k
         }
@@ -60,7 +71,7 @@ class OrderPricingCalculatorTest {
             OrderPricing pricing = calculator.calculate(subtotal);
 
             assertThat(pricing.subtotalAmount()).isEqualByComparingTo("1500000");
-            assertThat(pricing.shippingFee()).isEqualByComparingTo(OrderPricingCalculator.DISCOUNTED_SHIPPING_FEE);
+            assertThat(pricing.shippingFee()).isEqualByComparingTo(PricingPolicy.DEFAULT.discountedShippingFee());
             assertThat(pricing.taxAmount()).isEqualByComparingTo("105000"); // 1.5M * 7%
             assertThat(pricing.totalAmount()).isEqualByComparingTo("1620000"); // 1.5M + 15k + 105k
         }
@@ -99,7 +110,7 @@ class OrderPricingCalculatorTest {
             OrderPricing pricing = calculator.calculate(subtotal);
 
             assertThat(pricing.subtotalAmount()).isEqualByComparingTo("0");
-            assertThat(pricing.shippingFee()).isEqualByComparingTo(OrderPricingCalculator.BASE_SHIPPING_FEE);
+            assertThat(pricing.shippingFee()).isEqualByComparingTo(PricingPolicy.DEFAULT.baseShippingFee());
             assertThat(pricing.taxAmount()).isEqualByComparingTo("0");
             assertThat(pricing.totalAmount()).isEqualByComparingTo("30000");
         }
