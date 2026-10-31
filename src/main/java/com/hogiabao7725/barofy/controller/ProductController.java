@@ -1,11 +1,13 @@
 package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
+import com.hogiabao7725.barofy.dto.product.request.ProductFilterRequest;
 import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -21,8 +23,9 @@ public class ProductController {
     private final ProductService productService;
 
     @GetMapping
-    public ApiResponse<List<ProductSummaryResponse>> getActiveProducts() {
-        List<ProductSummaryResponse> response = productService.getActiveProducts();
+    public ApiResponse<List<ProductSummaryResponse>> getActiveProducts(
+            @ModelAttribute ProductFilterRequest filterRequest) {
+        List<ProductSummaryResponse> response = productService.getActiveProducts(filterRequest);
         return ApiResponse.success("Products fetched successfully", response);
     }
 

@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.product.response.ProductCategoryResponse;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
+import com.hogiabao7725.barofy.dto.product.request.ProductFilterRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
@@ -32,6 +33,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -321,14 +325,14 @@ class ProductServiceImplTest {
                     "https://cdn.example.com/k1.png", new BigDecimal("4.50"), 10
             );
 
-            when(productRepository.findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc())
+            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
                     .thenReturn(List.of(prod1, prod2));
             when(objectStorageService.getPublicUrl("products/h1.png")).thenReturn("https://cdn.example.com/h1.png");
             when(objectStorageService.getPublicUrl("products/k1.png")).thenReturn("https://cdn.example.com/k1.png");
             when(productMapper.toSummaryResponse(prod1, "https://cdn.example.com/h1.png")).thenReturn(res1);
             when(productMapper.toSummaryResponse(prod2, "https://cdn.example.com/k1.png")).thenReturn(res2);
 
-            List<ProductSummaryResponse> results = productService.getActiveProducts();
+            List<ProductSummaryResponse> results = productService.getActiveProducts(null);
 
             assertThat(results).hasSize(2);
             assertThat(results.get(0).name()).isEqualTo("Headphone");
@@ -336,23 +340,68 @@ class ProductServiceImplTest {
             assertThat(results.get(1).name()).isEqualTo("Keyboard");
             assertThat(results.get(1).imageUrl()).isEqualTo("https://cdn.example.com/k1.png");
 
-            verify(productRepository, times(1)).findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc();
+            verify(productRepository, times(1)).findAll(any(Specification.class), any(Sort.class));
             verifyNoInteractions(productImageRepository);
         }
 
         @Test
         @DisplayName("Should return empty list when no active products exist")
         void shouldReturnEmptyListWhenNoActiveProductsExist() {
-            when(productRepository.findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc())
+            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
                     .thenReturn(Collections.emptyList());
 
-            List<ProductSummaryResponse> results = productService.getActiveProducts();
+            List<ProductSummaryResponse> results = productService.getActiveProducts(null);
 
             assertThat(results).isEmpty();
-            verify(productRepository, times(1)).findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc();
+            verify(productRepository, times(1)).findAll(any(Specification.class), any(Sort.class));
             verifyNoInteractions(productImageRepository);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(productMapper);
+        }
+
+        @Test
+        @DisplayName("Should correctly map sort parameter to Spring Sort object")
+        void shouldCorrectlyMapSortParameter() {
+            ProductFilterRequest filter = new ProductFilterRequest(
+                    "matcha",
+                    UUID.randomUUID(),
+                    BigDecimal.valueOf(10000),
+                    BigDecimal.valueOf(50000),
+                    "price_asc"
+            );
+
+            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
+                    .thenReturn(Collections.emptyList());
+
+            productService.getActiveProducts(filter);
+
+            ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
+            verify(productRepository).findAll(any(Specification.class), sortCaptor.capture());
+
+            Sort capturedSort = sortCaptor.getValue();
+            assertThat(capturedSort.getOrderFor("price")).isNotNull();
+            assertThat(capturedSort.getOrderFor("price").getDirection()).isEqualTo(Sort.Direction.ASC);
+            assertThat(capturedSort.getOrderFor("createdAt")).isNotNull();
+            assertThat(capturedSort.getOrderFor("createdAt").getDirection()).isEqualTo(Sort.Direction.DESC);
+        }
+
+        @Test
+        @DisplayName("Should fallback to createdAt DESC when sort parameter is invalid")
+        void shouldFallbackToDefaultSortWhenInvalidSort() {
+            ProductFilterRequest filter = new ProductFilterRequest(null, null, null, null, "invalid_sort");
+
+            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
+                    .thenReturn(Collections.emptyList());
+
+            productService.getActiveProducts(filter);
+
+            ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
+            verify(productRepository).findAll(any(Specification.class), sortCaptor.capture());
+
+            Sort capturedSort = sortCaptor.getValue();
+            assertThat(capturedSort.getOrderFor("price")).isNull();
+            assertThat(capturedSort.getOrderFor("createdAt")).isNotNull();
+            assertThat(capturedSort.getOrderFor("createdAt").getDirection()).isEqualTo(Sort.Direction.DESC);
         }
     }
 

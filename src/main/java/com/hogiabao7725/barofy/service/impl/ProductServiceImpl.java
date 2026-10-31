@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
+import com.hogiabao7725.barofy.dto.product.request.ProductFilterRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductSummaryResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
@@ -14,21 +15,37 @@ import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.ProductMapper;
 import com.hogiabao7725.barofy.repository.ProductImageRepository;
 import com.hogiabao7725.barofy.repository.ProductRepository;
+import com.hogiabao7725.barofy.repository.specification.ProductSpecifications;
 import com.hogiabao7725.barofy.service.CategoryService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class ProductServiceImpl implements ProductService {
+
+    private static final String FIELD_CREATED_AT = "createdAt";
+    private static final String FIELD_AVERAGE_RATING = "averageRating";
+    private static final String FIELD_TOTAL_REVIEWS = "totalReviews";
+    private static final String FIELD_PRICE = "price";
+
+    private static final String SORT_PRICE_ASC = "price_asc";
+    private static final String SORT_PRICE_DESC = "price_desc";
+    private static final String SORT_RATING = "rating";
+
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, FIELD_CREATED_AT);
 
     private final ProductRepository productRepository;
     private final ProductImageRepository productImageRepository;
@@ -69,8 +86,11 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProductSummaryResponse> getActiveProducts() {
-        return productRepository.findAllByActiveTrueAndCategoryActiveTrueOrderByCreatedAtDesc().stream()
+    public List<ProductSummaryResponse> getActiveProducts(ProductFilterRequest request) {
+        Specification<Product> spec = ProductSpecifications.build(request);
+        Sort sort = resolveSort(request != null ? request.sort() : null);
+
+        return productRepository.findAll(spec, sort).stream()
                 .map(product -> productMapper.toSummaryResponse(
                         product,
                         objectStorageService.getPublicUrl(product.getThumbnailKey())
@@ -197,5 +217,20 @@ public class ProductServiceImpl implements ProductService {
                         objectStorageService.getPublicUrl(img.getImageKey())
                 ))
                 .toList();
+    }
+
+    private Sort resolveSort(String sortParam) {
+        if (!StringUtils.hasText(sortParam)) {
+            return DEFAULT_SORT;
+        }
+
+        return switch (sortParam.trim().toLowerCase(Locale.ROOT)) {
+            case SORT_PRICE_ASC -> Sort.by(Sort.Direction.ASC, FIELD_PRICE).and(DEFAULT_SORT);
+            case SORT_PRICE_DESC -> Sort.by(Sort.Direction.DESC, FIELD_PRICE).and(DEFAULT_SORT);
+            case SORT_RATING -> Sort.by(Sort.Direction.DESC, FIELD_AVERAGE_RATING)
+                    .and(Sort.by(Sort.Direction.DESC, FIELD_TOTAL_REVIEWS))
+                    .and(DEFAULT_SORT);
+            default -> DEFAULT_SORT;
+        };
     }
 }
