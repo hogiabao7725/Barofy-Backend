@@ -11,6 +11,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.core.AuthenticationException;
+import org.springframework.validation.BindException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -20,7 +21,7 @@ import org.springframework.web.method.annotation.HandlerMethodValidationExceptio
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
-import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
@@ -46,14 +47,16 @@ public class GlobalExceptionHandler {
     }
 
     // ==================================
-    // Data Validation Exception (@Valid)
+    // Data Validation Exception (@Valid & Binding)
     // ==================================
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(MethodArgumentNotValidException ex) {
-        Map<String, String> errors = new HashMap<>();
+    @ExceptionHandler({MethodArgumentNotValidException.class, BindException.class})
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleValidation(BindException ex) {
+        Map<String, String> errors = new LinkedHashMap<>();
         for (FieldError error : ex.getFieldErrors()) {
-            String message = error.getDefaultMessage() != null ? error.getDefaultMessage() : "Invalid value";
-            errors.putIfAbsent(error.getField(), message);
+            String message = error.isBindingFailure()
+                    ? "Invalid format"
+                    : error.getDefaultMessage();
+            errors.putIfAbsent(error.getField(), message != null ? message : "Invalid value");
         }
 
         ErrorCode errorCode = ErrorCode.INVALID_INPUT;
@@ -90,10 +93,17 @@ public class GlobalExceptionHandler {
     // Parameter & Query Binding Exceptions
     // ===========================================
     @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ApiResponse<Void>> handleMethodArgumentTypeMismatch(MethodArgumentTypeMismatchException ex) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> handleMethodArgumentTypeMismatch(MethodArgumentTypeMismatchException ex) {
         log.warn("Method argument type mismatch: param={}, value={}, requiredType={}",
                 ex.getName(), ex.getValue(), ex.getRequiredType() != null ? ex.getRequiredType().getSimpleName() : "unknown");
-        return buildResponse(ErrorCode.INVALID_INPUT);
+        ErrorCode errorCode = ErrorCode.INVALID_INPUT;
+        return ResponseEntity
+                .status(errorCode.getHttpStatus())
+                .body(ApiResponse.error(
+                        errorCode.name(),
+                        errorCode.getDefaultMessage(),
+                        Map.of(ex.getName(), "Invalid format")
+                ));
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
