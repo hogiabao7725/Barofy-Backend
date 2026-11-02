@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.RemoveCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartItemResponse;
 import com.hogiabao7725.barofy.dto.cart.response.CartProductResponse;
@@ -114,6 +115,17 @@ public class CartServiceImpl implements CartService {
                 .orElseThrow(() -> new AppException(ErrorCode.CART_ITEM_NOT_FOUND));
 
         cartItemRepository.delete(item);
+
+        return buildCartResponse(cart.getId());
+    }
+
+    @Override
+    @Transactional
+    public CartResponse removeItemsFromCart(UUID userId, RemoveCartItemsRequest request) {
+        Cart cart = cartRepository.findByUserId(userId)
+                .orElseThrow(() -> new AppException(ErrorCode.CART_NOT_FOUND));
+
+        cartItemRepository.deleteAllByCartIdAndProductIdIn(cart.getId(), request.productIds());
 
         return buildCartResponse(cart.getId());
     }

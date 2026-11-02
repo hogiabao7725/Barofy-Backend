@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.RemoveCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
 import com.hogiabao7725.barofy.entity.Cart;
@@ -510,6 +511,50 @@ class CartServiceImplTest {
                             .isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
 
             verify(cartItemRepository, never()).delete(any());
+        }
+    }
+
+    @Nested
+    @DisplayName("removeItemsFromCart()")
+    class RemoveItemsFromCartTests {
+
+        @Test
+        @DisplayName("Should successfully remove multiple items and return updated cart response")
+        void removeItemsFromCart_WhenValid_ShouldDeleteItemsAndReturnCartResponse() {
+            // Arrange
+            List<UUID> productIds = List.of(productId, UUID.randomUUID());
+            RemoveCartItemsRequest request = new RemoveCartItemsRequest(productIds);
+
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.of(sampleCart));
+            when(cartItemRepository.findAllByCartIdWithProduct(cartId)).thenReturn(List.of());
+
+            // Act
+            CartResponse response = cartService.removeItemsFromCart(userId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(cartId);
+            assertThat(response.totalQuantity()).isZero();
+            assertThat(response.totalPrice()).isEqualByComparingTo(BigDecimal.ZERO);
+            assertThat(response.items()).isEmpty();
+
+            verify(cartItemRepository).deleteAllByCartIdAndProductIdIn(cartId, productIds);
+        }
+
+        @Test
+        @DisplayName("Should throw CART_NOT_FOUND when cart does not exist for user")
+        void removeItemsFromCart_WhenCartNotFound_ShouldThrowAppException() {
+            // Arrange
+            RemoveCartItemsRequest request = new RemoveCartItemsRequest(List.of(productId));
+            when(cartRepository.findByUserId(userId)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> cartService.removeItemsFromCart(userId, request))
+                    .isInstanceOf(AppException.class)
+                    .satisfies(ex -> assertThat(((AppException) ex).getErrorCode())
+                            .isEqualTo(ErrorCode.CART_NOT_FOUND));
+
+            verify(cartItemRepository, never()).deleteAllByCartIdAndProductIdIn(any(), any());
         }
     }
 
