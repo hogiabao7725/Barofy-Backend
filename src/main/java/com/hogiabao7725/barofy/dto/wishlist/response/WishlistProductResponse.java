@@ -9,5 +9,6 @@ public record WishlistProductResponse(
     String imageUrl,
     BigDecimal price,
     Integer stock,
-    boolean isAvailable
+    boolean isAvailable,
+    WishlistCategoryResponse category
 ) {}

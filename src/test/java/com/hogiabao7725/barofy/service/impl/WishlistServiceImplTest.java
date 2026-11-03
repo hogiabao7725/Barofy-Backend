@@ -125,6 +125,9 @@ class WishlistServiceImplTest {
             assertThat(response.product().price()).isEqualByComparingTo(new BigDecimal("2500000"));
             assertThat(response.product().stock()).isEqualTo(50);
             assertThat(response.product().isAvailable()).isTrue();
+            assertThat(response.product().category()).isNotNull();
+            assertThat(response.product().category().id()).isEqualTo(sampleCategory.getId());
+            assertThat(response.product().category().name()).isEqualTo("Electronics");
 
             ArgumentCaptor<WishlistItem> captor = ArgumentCaptor.forClass(WishlistItem.class);
             verify(wishlistItemRepository).save(captor.capture());
@@ -228,6 +231,8 @@ class WishlistServiceImplTest {
             assertThat(first.product().name()).isEqualTo("Wireless Headphones");
             assertThat(first.product().imageUrl()).isEqualTo("https://cdn.example.com/headphones.png");
             assertThat(first.product().isAvailable()).isTrue();
+            assertThat(first.product().category()).isNotNull();
+            assertThat(first.product().category().name()).isEqualTo("Electronics");
 
             WishlistItemResponse second = result.get(1);
             assertThat(second.id()).isEqualTo(item2Id);
