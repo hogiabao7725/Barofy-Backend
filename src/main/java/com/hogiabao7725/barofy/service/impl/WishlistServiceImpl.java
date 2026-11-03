@@ -1,6 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
-import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
+import com.hogiabao7725.barofy.dto.wishlist.request.RemoveWishlistItemsRequest;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistProductResponse;
 import com.hogiabao7725.barofy.entity.Product;
@@ -61,10 +61,12 @@ public class WishlistServiceImpl implements WishlistService {
     }
 
     @Override
-    @Transactional(readOnly = true)
-    public WishlistCheckResponse checkWishlist(UUID userId, UUID productId) {
-        boolean inWishlist = wishlistItemRepository.existsByUserIdAndProductId(userId, productId);
-        return new WishlistCheckResponse(productId, inWishlist);
+    @Transactional
+    public void removeItemsFromWishlist(UUID userId, RemoveWishlistItemsRequest request) {
+        if (request.productIds() == null || request.productIds().isEmpty()) {
+            return;
+        }
+        wishlistItemRepository.deleteAllByUserIdAndProductIdIn(userId, request.productIds());
     }
 
     @Override

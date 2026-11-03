@@ -1,16 +1,18 @@
 package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
-import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
+import com.hogiabao7725.barofy.dto.wishlist.request.RemoveWishlistItemsRequest;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.WishlistService;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -41,13 +43,13 @@ public class WishlistController {
         return ApiResponse.success("Product added to wishlist successfully", response);
     }
 
-    @GetMapping("/{productId}/check")
-    public ApiResponse<WishlistCheckResponse> checkWishlist(
+    @DeleteMapping("/items")
+    public ApiResponse<Void> removeItemsFromWishlist(
             @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable UUID productId
+            @Valid @RequestBody RemoveWishlistItemsRequest request
     ) {
-        WishlistCheckResponse response = wishlistService.checkWishlist(principal.id(), productId);
-        return ApiResponse.success("Wishlist status checked successfully", response);
+        wishlistService.removeItemsFromWishlist(principal.id(), request);
+        return ApiResponse.success("Products removed from wishlist successfully");
     }
 
     @DeleteMapping("/{productId}")

@@ -1,6 +1,6 @@
 package com.hogiabao7725.barofy.service;
 
-import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
+import com.hogiabao7725.barofy.dto.wishlist.request.RemoveWishlistItemsRequest;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
 
 import java.util.List;
@@ -12,9 +12,9 @@ public interface WishlistService {
 
     WishlistItemResponse addToWishlist(UUID userId, UUID productId);
 
-    WishlistCheckResponse checkWishlist(UUID userId, UUID productId);
-
     void removeFromWishlist(UUID userId, UUID productId);
+
+    void removeItemsFromWishlist(UUID userId, RemoveWishlistItemsRequest request);
 
     void clearWishlist(UUID userId);
 }

@@ -1,6 +1,6 @@
 package com.hogiabao7725.barofy.service.impl;
 
-import com.hogiabao7725.barofy.dto.wishlist.response.WishlistCheckResponse;
+import com.hogiabao7725.barofy.dto.wishlist.request.RemoveWishlistItemsRequest;
 import com.hogiabao7725.barofy.dto.wishlist.response.WishlistItemResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
@@ -254,39 +254,34 @@ class WishlistServiceImplTest {
     }
 
     @Nested
-    @DisplayName("checkWishlist()")
-    class CheckWishlistTests {
+    @DisplayName("removeItemsFromWishlist()")
+    class RemoveItemsFromWishlistTests {
 
         @Test
-        @DisplayName("Should return inWishlist=true when product is in wishlist")
-        void checkWishlist_WhenInWishlist_ShouldReturnTrue() {
+        @DisplayName("Should successfully delete multiple items from wishlist")
+        void removeItemsFromWishlist_WhenValid_ShouldCallRepository() {
             // Arrange
-            when(wishlistItemRepository.existsByUserIdAndProductId(userId, productId)).thenReturn(true);
+            java.util.List<UUID> productIds = java.util.List.of(UUID.randomUUID(), UUID.randomUUID());
+            RemoveWishlistItemsRequest request = new RemoveWishlistItemsRequest(productIds);
 
             // Act
-            WishlistCheckResponse response = wishlistService.checkWishlist(userId, productId);
+            wishlistService.removeItemsFromWishlist(userId, request);
 
             // Assert
-            assertThat(response).isNotNull();
-            assertThat(response.productId()).isEqualTo(productId);
-            assertThat(response.inWishlist()).isTrue();
-            verify(wishlistItemRepository).existsByUserIdAndProductId(userId, productId);
+            verify(wishlistItemRepository).deleteAllByUserIdAndProductIdIn(userId, productIds);
         }
 
         @Test
-        @DisplayName("Should return inWishlist=false when product is not in wishlist")
-        void checkWishlist_WhenNotInWishlist_ShouldReturnFalse() {
+        @DisplayName("Should do nothing when productIds list is null or empty")
+        void removeItemsFromWishlist_WhenEmptyList_ShouldNotCallRepository() {
             // Arrange
-            when(wishlistItemRepository.existsByUserIdAndProductId(userId, productId)).thenReturn(false);
+            RemoveWishlistItemsRequest emptyRequest = new RemoveWishlistItemsRequest(java.util.List.of());
 
             // Act
-            WishlistCheckResponse response = wishlistService.checkWishlist(userId, productId);
+            wishlistService.removeItemsFromWishlist(userId, emptyRequest);
 
             // Assert
-            assertThat(response).isNotNull();
-            assertThat(response.productId()).isEqualTo(productId);
-            assertThat(response.inWishlist()).isFalse();
-            verify(wishlistItemRepository).existsByUserIdAndProductId(userId, productId);
+            verify(wishlistItemRepository, never()).deleteAllByUserIdAndProductIdIn(any(), any());
         }
     }
 }

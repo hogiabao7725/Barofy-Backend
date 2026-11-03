@@ -22,6 +22,10 @@ public interface WishlistItemRepository extends JpaRepository<WishlistItem, UUID
     void deleteByUserIdAndProductId(@Param("userId") UUID userId, @Param("productId") UUID productId);
 
     @Modifying
+    @Query("DELETE FROM WishlistItem wi WHERE wi.user.id = :userId AND wi.product.id IN :productIds")
+    void deleteAllByUserIdAndProductIdIn(@Param("userId") UUID userId, @Param("productIds") List<UUID> productIds);
+
+    @Modifying
     @Query("DELETE FROM WishlistItem wi WHERE wi.user.id = :userId")
     void deleteAllByUserId(@Param("userId") UUID userId);
 }
