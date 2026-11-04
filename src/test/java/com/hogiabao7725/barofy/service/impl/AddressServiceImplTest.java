@@ -312,21 +312,17 @@ class AddressServiceImplTest {
         }
 
         @Test
-        @DisplayName("Should throw ADDRESS_NOT_FOUND when user has no default address")
-        void getDefaultAddress_WhenNotFound_ShouldThrowAppException() {
+        @DisplayName("Should return null when user has no default address")
+        void getDefaultAddress_WhenNotFound_ShouldReturnNull() {
             // Arrange
             when(addressRepository.findByUserIdAndDefaultAddressTrue(userId))
                     .thenReturn(Optional.empty());
 
-            // Act & Assert
-            assertThatThrownBy(() -> addressService.getDefaultAddress(userId))
-                    .isInstanceOf(AppException.class)
-                    .satisfies(ex -> {
-                        AppException appEx = (AppException) ex;
-                        assertThat(appEx.getErrorCode()).isEqualTo(ErrorCode.ADDRESS_NOT_FOUND);
-                        assertThat(appEx.getMessage()).isEqualTo("Default address not found");
-                    });
+            // Act
+            AddressResponse response = addressService.getDefaultAddress(userId);
 
+            // Assert
+            assertThat(response).isNull();
             verify(addressRepository).findByUserIdAndDefaultAddressTrue(userId);
         }
     }

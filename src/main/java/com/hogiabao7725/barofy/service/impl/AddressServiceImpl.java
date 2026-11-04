@@ -39,9 +39,9 @@ public class AddressServiceImpl implements AddressService {
     @Override
     @Transactional(readOnly = true)
     public AddressResponse getDefaultAddress(UUID userId) {
-        Address address = addressRepository.findByUserIdAndDefaultAddressTrue(userId)
-                .orElseThrow(() -> new AppException(ErrorCode.ADDRESS_NOT_FOUND, "Default address not found"));
-        return addressMapper.toResponse(address);
+        return addressRepository.findByUserIdAndDefaultAddressTrue(userId)
+                .map(addressMapper::toResponse)
+                .orElse(null);
     }
 
     @Override
