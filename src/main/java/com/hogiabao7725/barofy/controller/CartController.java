@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.GetSelectedCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.RemoveCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
@@ -43,6 +44,15 @@ public class CartController {
     ) {
         CartResponse response = cartService.addItemToCart(principal.id(), request);
         return ApiResponse.success("Item added to cart successfully", response);
+    }
+
+    @PostMapping("/selected-items")
+    public ApiResponse<CartResponse> getSelectedCartItems(
+            @AuthenticationPrincipal UserPrincipal principal,
+            @Valid @RequestBody GetSelectedCartItemsRequest request
+    ) {
+        CartResponse response = cartService.getSelectedCartItems(principal.id(), request);
+        return ApiResponse.success("Selected cart items retrieved successfully", response);
     }
 
     @PatchMapping("/items/{productId}")

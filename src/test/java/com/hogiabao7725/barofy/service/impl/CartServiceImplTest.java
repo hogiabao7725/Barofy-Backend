@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.GetSelectedCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.RemoveCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
@@ -645,6 +646,38 @@ class CartServiceImplTest {
             assertThatThrownBy(() -> cartService.getCartItemsForCheckout(userId, List.of(existingId, missingId)))
                     .isInstanceOf(AppException.class)
                     .satisfies(ex -> assertThat(((AppException) ex).getErrorCode()).isEqualTo(ErrorCode.CART_ITEM_NOT_FOUND));
+        }
+    }
+
+    @Nested
+    @DisplayName("getSelectedCartItems")
+    class GetSelectedCartItemsTests {
+
+        @Test
+        @DisplayName("Should return CartResponse containing only selected items")
+        void getSelectedCartItems_WhenValid_ShouldReturnCartResponse() {
+            // Arrange
+            Cart cart = Cart.builder().id(cartId).user(sampleUser).build();
+            UUID item1Id = UUID.randomUUID();
+            CartItem item1 = CartItem.builder().id(item1Id).cart(cart).product(sampleProduct).quantity(2).build();
+
+            when(cartItemRepository.findAllSelectedForCheckout(userId, Set.of(item1Id)))
+                    .thenReturn(List.of(item1));
+            when(objectStorageService.getPublicUrl("products/headphones.png"))
+                    .thenReturn("https://cdn.example.com/headphones.png");
+
+            GetSelectedCartItemsRequest request = new GetSelectedCartItemsRequest(List.of(item1Id));
+
+            // Act
+            CartResponse response = cartService.getSelectedCartItems(userId, request);
+
+            // Assert
+            assertThat(response).isNotNull();
+            assertThat(response.id()).isEqualTo(cartId);
+            assertThat(response.totalQuantity()).isEqualTo(2);
+            assertThat(response.totalPrice()).isEqualByComparingTo(new BigDecimal("5000000"));
+            assertThat(response.items()).hasSize(1);
+            assertThat(response.items().getFirst().id()).isEqualTo(item1Id);
         }
     }
 }

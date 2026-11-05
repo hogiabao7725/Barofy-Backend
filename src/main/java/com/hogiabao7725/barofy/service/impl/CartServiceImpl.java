@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.GetSelectedCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.RemoveCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartItemResponse;
@@ -141,6 +142,14 @@ public class CartServiceImpl implements CartService {
         return new CartResponse(cart.getId(), 0, BigDecimal.ZERO, List.of());
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public CartResponse getSelectedCartItems(UUID userId, GetSelectedCartItemsRequest request) {
+        List<CartItem> items = getCartItemsForCheckout(userId, request.cartItemIds());
+        UUID cartId = items.getFirst().getCart().getId();
+        return buildCartResponseFromItems(cartId, items);
+    }
+
     private void validateQuantity(int quantity, int stock) {
         if (quantity > MAX_ITEM_QUANTITY) {
             throw new AppException(ErrorCode.CART_ITEM_MAX_QUANTITY_EXCEEDED);
@@ -152,7 +161,10 @@ public class CartServiceImpl implements CartService {
 
     private CartResponse buildCartResponse(UUID cartId) {
         List<CartItem> items = cartItemRepository.findAllByCartIdWithProduct(cartId);
+        return buildCartResponseFromItems(cartId, items);
+    }
 
+    private CartResponse buildCartResponseFromItems(UUID cartId, List<CartItem> items) {
         int totalQuantity = 0;
         BigDecimal totalPrice = BigDecimal.ZERO;
         List<CartItemResponse> itemResponses = new ArrayList<>(items.size());

@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.service;
 
 import com.hogiabao7725.barofy.dto.cart.request.AddToCartRequest;
+import com.hogiabao7725.barofy.dto.cart.request.GetSelectedCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.RemoveCartItemsRequest;
 import com.hogiabao7725.barofy.dto.cart.request.UpdateCartItemRequest;
 import com.hogiabao7725.barofy.dto.cart.response.CartResponse;
@@ -24,6 +25,8 @@ public interface CartService {
     CartResponse removeItemsFromCart(UUID userId, RemoveCartItemsRequest request);
 
     CartResponse clearCart(UUID userId);
+
+    CartResponse getSelectedCartItems(UUID userId, GetSelectedCartItemsRequest request);
 
     // Internals
     void createCart(User user);
