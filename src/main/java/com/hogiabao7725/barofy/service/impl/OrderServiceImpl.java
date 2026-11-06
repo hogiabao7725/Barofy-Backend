@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service.impl;
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.model.OrderPricing;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemPreviewResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
@@ -21,21 +22,21 @@ import com.hogiabao7725.barofy.mapper.OrderMapper;
 import com.hogiabao7725.barofy.repository.OrderItemRepository;
 import com.hogiabao7725.barofy.repository.OrderRepository;
 import com.hogiabao7725.barofy.repository.ReviewRepository;
+import com.hogiabao7725.barofy.repository.specification.OrderSpecifications;
 import com.hogiabao7725.barofy.service.*;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -44,6 +45,16 @@ import java.util.stream.Collectors;
 public class OrderServiceImpl implements OrderService {
 
     private static final DateTimeFormatter ORDER_DATE_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd");
+
+    private static final String FIELD_CREATED_AT = "createdAt";
+    private static final String FIELD_UPDATED_AT = "updatedAt";
+
+    private static final String SORT_CREATED_AT_ASC = "created_at_asc";
+    private static final String SORT_CREATED_AT_DESC = "created_at_desc";
+    private static final String SORT_UPDATED_AT_DESC = "updated_at_desc";
+    private static final String SORT_UPDATED_AT_ASC = "updated_at_asc";
+
+    private static final Sort DEFAULT_SORT = Sort.by(Sort.Direction.DESC, FIELD_CREATED_AT);
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
@@ -89,8 +100,11 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<OrderSummaryResponse> getMyOrders(UUID userId) {
-        List<Order> orders = orderRepository.findByUserIdOrderByCreatedAtDesc(userId);
+    public List<OrderSummaryResponse> getMyOrders(UUID userId, OrderFilterRequest request) {
+        Specification<Order> spec = OrderSpecifications.byCustomer(userId, request);
+        Sort sort = resolveSort(request != null ? request.sort() : null);
+
+        List<Order> orders = orderRepository.findAll(spec, sort);
 
         List<UUID> deliveredOrderIds = orders.stream()
                 .filter(order -> order.getStatus() == OrderStatus.DELIVERED)
@@ -275,5 +289,18 @@ public class OrderServiceImpl implements OrderService {
                 .forEach(item -> productService.restoreStock(item.getProduct().getId(), item.getQuantity()));
 
         return items;
+    }
+
+    private Sort resolveSort(String sortParam) {
+        if (!StringUtils.hasText(sortParam)) {
+            return DEFAULT_SORT;
+        }
+
+        return switch (sortParam.trim().toLowerCase(Locale.ROOT)) {
+            case SORT_UPDATED_AT_DESC -> Sort.by(Sort.Direction.DESC, FIELD_UPDATED_AT);
+            case SORT_UPDATED_AT_ASC -> Sort.by(Sort.Direction.ASC, FIELD_UPDATED_AT);
+            case SORT_CREATED_AT_ASC -> Sort.by(Sort.Direction.ASC, FIELD_CREATED_AT);
+            default -> DEFAULT_SORT;
+        };
     }
 }

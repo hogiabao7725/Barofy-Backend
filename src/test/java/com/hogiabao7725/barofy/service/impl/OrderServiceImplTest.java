@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.CartItem;
@@ -40,6 +41,8 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -380,14 +383,14 @@ class OrderServiceImplTest {
         @DisplayName("Should return empty list when user has no orders")
         void shouldReturnEmptyList_whenUserHasNoOrders() {
             // Arrange
-            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of());
+            when(orderRepository.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of());
 
             // Act
-            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId, null);
 
             // Assert
             assertThat(result).isEmpty();
-            verify(orderRepository).findByUserIdOrderByCreatedAtDesc(userId);
+            verify(orderRepository).findAll(any(Specification.class), any(Sort.class));
             verifyNoInteractions(orderItemRepository);
         }
 
@@ -428,7 +431,7 @@ class OrderServiceImplTest {
                     .firstItemImage("products/keyboard.jpg")
                     .build();
 
-            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId))
+            when(orderRepository.findAll(any(Specification.class), any(Sort.class)))
                     .thenReturn(List.of(order1, order2));
             when(objectStorageService.getPublicUrl("products/headphones.jpg"))
                     .thenReturn("https://cdn.example.com/headphones.jpg");
@@ -436,7 +439,7 @@ class OrderServiceImplTest {
                     .thenReturn("https://cdn.example.com/keyboard.jpg");
 
             // Act
-            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId, null);
 
             // Assert
             assertThat(result).hasSize(2);
@@ -486,17 +489,52 @@ class OrderServiceImplTest {
             when(reviewCount.getOrderId()).thenReturn(orderId);
             when(reviewCount.getReviewCount()).thenReturn(2L);
 
-            when(orderRepository.findByUserIdOrderByCreatedAtDesc(userId)).thenReturn(List.of(order));
+            when(orderRepository.findAll(any(Specification.class), any(Sort.class))).thenReturn(List.of(order));
             when(reviewRepository.countReviewsByOrderIds(List.of(orderId))).thenReturn(List.of(reviewCount));
             when(objectStorageService.getPublicUrl("products/shirt.jpg")).thenReturn("https://cdn.example.com/shirt.jpg");
 
             // Act
-            List<OrderSummaryResponse> result = orderService.getMyOrders(userId);
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId, null);
 
             // Assert
             assertThat(result).hasSize(1);
             assertThat(result.getFirst().hasReviewed()).isTrue();
             verify(reviewRepository).countReviewsByOrderIds(List.of(orderId));
+        }
+
+        @Test
+        @DisplayName("Should apply filter request and resolve sorting")
+        void shouldApplyFilterRequestAndResolveSorting() {
+            // Arrange
+            OrderFilterRequest request = new OrderFilterRequest(OrderStatus.CONFIRMED, "updated_at_desc");
+            ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
+
+            when(orderRepository.findAll(any(Specification.class), sortCaptor.capture())).thenReturn(List.of());
+
+            // Act
+            List<OrderSummaryResponse> result = orderService.getMyOrders(userId, request);
+
+            // Assert
+            assertThat(result).isEmpty();
+            Sort capturedSort = sortCaptor.getValue();
+            assertThat(capturedSort.getOrderFor("updatedAt")).isNotNull();
+            assertThat(capturedSort.getOrderFor("updatedAt").isDescending()).isTrue();
+        }
+
+        @Test
+        @DisplayName("Should resolve other sort options correctly")
+        void shouldResolveOtherSortOptions() {
+            ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
+            when(orderRepository.findAll(any(Specification.class), sortCaptor.capture())).thenReturn(List.of());
+
+            orderService.getMyOrders(userId, new OrderFilterRequest(null, "updated_at_asc"));
+            assertThat(sortCaptor.getValue().getOrderFor("updatedAt").isAscending()).isTrue();
+
+            orderService.getMyOrders(userId, new OrderFilterRequest(null, "created_at_asc"));
+            assertThat(sortCaptor.getValue().getOrderFor("createdAt").isAscending()).isTrue();
+
+            orderService.getMyOrders(userId, new OrderFilterRequest(null, "unknown_sort"));
+            assertThat(sortCaptor.getValue().getOrderFor("createdAt").isDescending()).isTrue();
         }
     }
 

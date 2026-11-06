@@ -2,6 +2,7 @@ package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
+import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
@@ -11,6 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -41,9 +43,10 @@ public class OrderController {
 
     @GetMapping
     public ApiResponse<List<OrderSummaryResponse>> getMyOrders(
-            @AuthenticationPrincipal UserPrincipal principal
+            @AuthenticationPrincipal UserPrincipal principal,
+            @ModelAttribute OrderFilterRequest filterRequest
     ) {
-        List<OrderSummaryResponse> response = orderService.getMyOrders(principal.id());
+        List<OrderSummaryResponse> response = orderService.getMyOrders(principal.id(), filterRequest);
         return ApiResponse.success("Orders retrieved successfully", response);
     }
 
