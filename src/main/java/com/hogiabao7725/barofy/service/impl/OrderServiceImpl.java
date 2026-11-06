@@ -2,11 +2,13 @@ package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
 import com.hogiabao7725.barofy.dto.order.model.OrderPricing;
+import com.hogiabao7725.barofy.dto.order.model.OrderStatusCount;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemPreviewResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderItemResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderStatusCountResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.dto.review.model.OrderReviewCount;
 import com.hogiabao7725.barofy.entity.CartItem;
@@ -129,6 +131,13 @@ public class OrderServiceImpl implements OrderService {
                     return orderMapper.toSummaryResponse(order, preview, hasReviewed);
                 })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public OrderStatusCountResponse getMyOrderStatusCounts(UUID userId) {
+        List<OrderStatusCount> counts = orderRepository.countOrdersByStatus(userId);
+        return OrderStatusCountResponse.from(counts);
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.hogiabao7725.barofy.dto.common.ApiResponse;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderStatusCountResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.security.jwt.UserPrincipal;
 import com.hogiabao7725.barofy.service.OrderService;
@@ -48,6 +49,14 @@ public class OrderController {
     ) {
         List<OrderSummaryResponse> response = orderService.getMyOrders(principal.id(), filterRequest);
         return ApiResponse.success("Orders retrieved successfully", response);
+    }
+
+    @GetMapping("/status-counts")
+    public ApiResponse<OrderStatusCountResponse> getMyOrderStatusCounts(
+            @AuthenticationPrincipal UserPrincipal principal
+    ) {
+        OrderStatusCountResponse response = orderService.getMyOrderStatusCounts(principal.id());
+        return ApiResponse.success("Order status counts retrieved successfully", response);
     }
 
     @GetMapping("/{id}")

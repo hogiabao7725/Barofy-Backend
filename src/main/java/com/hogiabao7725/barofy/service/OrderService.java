@@ -3,6 +3,7 @@ package com.hogiabao7725.barofy.service;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderStatusCountResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.Order;
 
@@ -16,6 +17,8 @@ public interface OrderService {
     OrderDetailResponse createOrder(UUID userId, CreateOrderRequest request);
 
     List<OrderSummaryResponse> getMyOrders(UUID userId, OrderFilterRequest request);
+
+    OrderStatusCountResponse getMyOrderStatusCounts(UUID userId);
 
     OrderDetailResponse getOrderDetail(UUID userId, UUID orderId);
 

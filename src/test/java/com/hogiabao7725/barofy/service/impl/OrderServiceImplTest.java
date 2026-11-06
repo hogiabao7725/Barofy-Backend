@@ -1,9 +1,11 @@
 package com.hogiabao7725.barofy.service.impl;
 
 import com.hogiabao7725.barofy.dto.address.response.AddressResponse;
+import com.hogiabao7725.barofy.dto.order.model.OrderStatusCount;
 import com.hogiabao7725.barofy.dto.order.request.CreateOrderRequest;
 import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
 import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderStatusCountResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.CartItem;
 import com.hogiabao7725.barofy.entity.Category;
@@ -535,6 +537,62 @@ class OrderServiceImplTest {
 
             orderService.getMyOrders(userId, new OrderFilterRequest(null, "unknown_sort"));
             assertThat(sortCaptor.getValue().getOrderFor("createdAt").isDescending()).isTrue();
+        }
+    }
+
+    @Nested
+    @DisplayName("getMyOrderStatusCounts() - GET /api/orders/status-counts")
+    class GetMyOrderStatusCountsTests {
+
+        @Test
+        @DisplayName("Should return all zero counts when user has no orders")
+        void shouldReturnZeroCounts_whenUserHasNoOrders() {
+            // Arrange
+            when(orderRepository.countOrdersByStatus(userId)).thenReturn(List.of());
+
+            // Act
+            OrderStatusCountResponse result = orderService.getMyOrderStatusCounts(userId);
+
+            // Assert
+            assertThat(result.all()).isZero();
+            assertThat(result.pending()).isZero();
+            assertThat(result.confirmed()).isZero();
+            assertThat(result.shipped()).isZero();
+            assertThat(result.delivered()).isZero();
+            assertThat(result.cancelled()).isZero();
+            verify(orderRepository).countOrdersByStatus(userId);
+        }
+
+        @Test
+        @DisplayName("Should return accurate counts and correct total when user has orders")
+        void shouldReturnAccurateCounts_whenUserHasOrders() {
+            // Arrange
+            OrderStatusCount pendingCount = mock(OrderStatusCount.class);
+            when(pendingCount.getStatus()).thenReturn(OrderStatus.PENDING);
+            when(pendingCount.getCount()).thenReturn(2L);
+
+            OrderStatusCount confirmedCount = mock(OrderStatusCount.class);
+            when(confirmedCount.getStatus()).thenReturn(OrderStatus.CONFIRMED);
+            when(confirmedCount.getCount()).thenReturn(3L);
+
+            OrderStatusCount deliveredCount = mock(OrderStatusCount.class);
+            when(deliveredCount.getStatus()).thenReturn(OrderStatus.DELIVERED);
+            when(deliveredCount.getCount()).thenReturn(5L);
+
+            when(orderRepository.countOrdersByStatus(userId))
+                    .thenReturn(List.of(pendingCount, confirmedCount, deliveredCount));
+
+            // Act
+            OrderStatusCountResponse result = orderService.getMyOrderStatusCounts(userId);
+
+            // Assert
+            assertThat(result.all()).isEqualTo(10L);
+            assertThat(result.pending()).isEqualTo(2L);
+            assertThat(result.confirmed()).isEqualTo(3L);
+            assertThat(result.shipped()).isZero();
+            assertThat(result.delivered()).isEqualTo(5L);
+            assertThat(result.cancelled()).isZero();
+            verify(orderRepository).countOrdersByStatus(userId);
         }
     }
 
