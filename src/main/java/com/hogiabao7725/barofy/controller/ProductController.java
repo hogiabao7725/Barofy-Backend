@@ -1,6 +1,8 @@
 package com.hogiabao7725.barofy.controller;
 
 import com.hogiabao7725.barofy.dto.common.ApiResponse;
+import com.hogiabao7725.barofy.dto.common.PageResponse;
+import com.hogiabao7725.barofy.dto.common.PaginationRequest;
 import com.hogiabao7725.barofy.dto.product.request.ProductFilterRequest;
 import com.hogiabao7725.barofy.dto.product.response.ProductDetailResponse;
 import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
@@ -23,9 +25,12 @@ public class ProductController {
     private final ProductService productService;
 
     @GetMapping
-    public ApiResponse<List<ProductSummaryResponse>> getActiveProducts(
-            @ModelAttribute ProductFilterRequest filterRequest) {
-        List<ProductSummaryResponse> response = productService.getActiveProducts(filterRequest);
+    public ApiResponse<PageResponse<ProductSummaryResponse>> getActiveProducts(
+            @ModelAttribute ProductFilterRequest filterRequest,
+            @ModelAttribute PaginationRequest paginationRequest
+            ) {
+        PageResponse<ProductSummaryResponse> response
+                = productService.getActiveProducts(filterRequest, paginationRequest);
         return ApiResponse.success("Products fetched successfully", response);
     }
 

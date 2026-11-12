@@ -1,5 +1,7 @@
 package com.hogiabao7725.barofy.service;
 
+import com.hogiabao7725.barofy.dto.common.PageResponse;
+import com.hogiabao7725.barofy.dto.common.PaginationRequest;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.request.ProductFilterRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
@@ -25,7 +27,7 @@ public interface ProductService {
 
     AdminProductSummaryResponse updateProductStatus(UUID id, boolean isActive);
 
-    List<ProductSummaryResponse> getActiveProducts(ProductFilterRequest request);
+    PageResponse<ProductSummaryResponse> getActiveProducts(ProductFilterRequest request, PaginationRequest pagination);
 
     ProductDetailResponse getActiveProductById(UUID id);
 

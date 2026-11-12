@@ -116,8 +116,7 @@ class ProductSpecificationsTest {
                     "coffee",
                     UUID.randomUUID(),
                     BigDecimal.valueOf(15000),
-                    BigDecimal.valueOf(45000),
-                    "price_asc"
+                    BigDecimal.valueOf(45000)
             );
 
             Specification<Product> spec = ProductSpecifications.build(request);

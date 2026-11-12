@@ -1,5 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.common.PageResponse;
+import com.hogiabao7725.barofy.dto.common.PaginationRequest;
 import com.hogiabao7725.barofy.dto.product.response.ProductCategoryResponse;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.request.ProductFilterRequest;
@@ -34,6 +36,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 
@@ -279,7 +285,7 @@ class ProductServiceImplTest {
     class GetActiveProductsTests {
 
         @Test
-        @DisplayName("Should return list of active products with active category ordered by createdAt desc")
+        @DisplayName("Should return page of active products with active category")
         void shouldReturnListOfActiveProducts() {
             UUID prodId1 = UUID.randomUUID();
             UUID prodId2 = UUID.randomUUID();
@@ -325,35 +331,41 @@ class ProductServiceImplTest {
                     "https://cdn.example.com/k1.png", new BigDecimal("4.50"), 10
             );
 
-            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
-                    .thenReturn(List.of(prod1, prod2));
+            Page<Product> page = new PageImpl<>(List.of(prod1, prod2), PageRequest.of(0, 10), 2);
+            when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(page);
             when(objectStorageService.getPublicUrl("products/h1.png")).thenReturn("https://cdn.example.com/h1.png");
             when(objectStorageService.getPublicUrl("products/k1.png")).thenReturn("https://cdn.example.com/k1.png");
             when(productMapper.toSummaryResponse(prod1, "https://cdn.example.com/h1.png")).thenReturn(res1);
             when(productMapper.toSummaryResponse(prod2, "https://cdn.example.com/k1.png")).thenReturn(res2);
 
-            List<ProductSummaryResponse> results = productService.getActiveProducts(null);
+            PaginationRequest pagination = new PaginationRequest(null, null, null);
+            PageResponse<ProductSummaryResponse> results = productService.getActiveProducts(null, pagination);
 
-            assertThat(results).hasSize(2);
-            assertThat(results.get(0).name()).isEqualTo("Headphone");
-            assertThat(results.get(0).imageUrl()).isEqualTo("https://cdn.example.com/h1.png");
-            assertThat(results.get(1).name()).isEqualTo("Keyboard");
-            assertThat(results.get(1).imageUrl()).isEqualTo("https://cdn.example.com/k1.png");
+            assertThat(results.content()).hasSize(2);
+            assertThat(results.content().get(0).name()).isEqualTo("Headphone");
+            assertThat(results.content().get(0).imageUrl()).isEqualTo("https://cdn.example.com/h1.png");
+            assertThat(results.content().get(1).name()).isEqualTo("Keyboard");
+            assertThat(results.content().get(1).imageUrl()).isEqualTo("https://cdn.example.com/k1.png");
+            assertThat(results.totalElements()).isEqualTo(2);
+            assertThat(results.pageNumber()).isZero();
 
-            verify(productRepository, times(1)).findAll(any(Specification.class), any(Sort.class));
+            verify(productRepository, times(1)).findAll(any(Specification.class), any(Pageable.class));
             verifyNoInteractions(productImageRepository);
         }
 
         @Test
-        @DisplayName("Should return empty list when no active products exist")
+        @DisplayName("Should return empty page when no active products exist")
         void shouldReturnEmptyListWhenNoActiveProductsExist() {
-            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
-                    .thenReturn(Collections.emptyList());
+            when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(Page.empty());
 
-            List<ProductSummaryResponse> results = productService.getActiveProducts(null);
+            PaginationRequest pagination = new PaginationRequest(null, null, null);
+            PageResponse<ProductSummaryResponse> results = productService.getActiveProducts(null, pagination);
 
-            assertThat(results).isEmpty();
-            verify(productRepository, times(1)).findAll(any(Specification.class), any(Sort.class));
+            assertThat(results.content()).isEmpty();
+            assertThat(results.totalElements()).isZero();
+            verify(productRepository, times(1)).findAll(any(Specification.class), any(Pageable.class));
             verifyNoInteractions(productImageRepository);
             verifyNoInteractions(objectStorageService);
             verifyNoInteractions(productMapper);
@@ -366,19 +378,19 @@ class ProductServiceImplTest {
                     "matcha",
                     UUID.randomUUID(),
                     BigDecimal.valueOf(10000),
-                    BigDecimal.valueOf(50000),
-                    "price_asc"
+                    BigDecimal.valueOf(50000)
             );
+            PaginationRequest pagination = new PaginationRequest(0, 10, "price_asc");
 
-            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
-                    .thenReturn(Collections.emptyList());
+            when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(Page.empty());
 
-            productService.getActiveProducts(filter);
+            productService.getActiveProducts(filter, pagination);
 
-            ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
-            verify(productRepository).findAll(any(Specification.class), sortCaptor.capture());
+            ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+            verify(productRepository).findAll(any(Specification.class), pageableCaptor.capture());
 
-            Sort capturedSort = sortCaptor.getValue();
+            Sort capturedSort = pageableCaptor.getValue().getSort();
             assertThat(capturedSort.getOrderFor("price")).isNotNull();
             assertThat(capturedSort.getOrderFor("price").getDirection()).isEqualTo(Sort.Direction.ASC);
             assertThat(capturedSort.getOrderFor("createdAt")).isNotNull();
@@ -388,17 +400,17 @@ class ProductServiceImplTest {
         @Test
         @DisplayName("Should fallback to createdAt DESC when sort parameter is invalid")
         void shouldFallbackToDefaultSortWhenInvalidSort() {
-            ProductFilterRequest filter = new ProductFilterRequest(null, null, null, null, "invalid_sort");
+            PaginationRequest pagination = new PaginationRequest(null, null, "invalid_sort");
 
-            when(productRepository.findAll(any(Specification.class), any(Sort.class)))
-                    .thenReturn(Collections.emptyList());
+            when(productRepository.findAll(any(Specification.class), any(Pageable.class)))
+                    .thenReturn(Page.empty());
 
-            productService.getActiveProducts(filter);
+            productService.getActiveProducts(null, pagination);
 
-            ArgumentCaptor<Sort> sortCaptor = ArgumentCaptor.forClass(Sort.class);
-            verify(productRepository).findAll(any(Specification.class), sortCaptor.capture());
+            ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+            verify(productRepository).findAll(any(Specification.class), pageableCaptor.capture());
 
-            Sort capturedSort = sortCaptor.getValue();
+            Sort capturedSort = pageableCaptor.getValue().getSort();
             assertThat(capturedSort.getOrderFor("price")).isNull();
             assertThat(capturedSort.getOrderFor("createdAt")).isNotNull();
             assertThat(capturedSort.getOrderFor("createdAt").getDirection()).isEqualTo(Sort.Direction.DESC);

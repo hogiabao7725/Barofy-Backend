@@ -7,6 +7,5 @@ public record ProductFilterRequest(
         String search,
         UUID categoryId,
         BigDecimal minPrice,
-        BigDecimal maxPrice,
-        String sort
+        BigDecimal maxPrice
 ) {}

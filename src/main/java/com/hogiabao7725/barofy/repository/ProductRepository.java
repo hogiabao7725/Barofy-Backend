@@ -3,6 +3,8 @@ package com.hogiabao7725.barofy.repository;
 import com.hogiabao7725.barofy.entity.Product;
 import jakarta.annotation.Nullable;
 import lombok.NonNull;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
@@ -18,6 +20,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpecificationExecutor<Product> {
+
+    @EntityGraph(attributePaths = {"category"})
+    @NonNull
+    Page<Product> findAll(@Nullable Specification<Product> spec, @NonNull Pageable pageable);
 
     @EntityGraph(attributePaths = {"category"})
     @NonNull

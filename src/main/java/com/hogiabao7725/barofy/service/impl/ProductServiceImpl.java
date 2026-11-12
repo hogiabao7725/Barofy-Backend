@@ -1,5 +1,7 @@
 package com.hogiabao7725.barofy.service.impl;
 
+import com.hogiabao7725.barofy.dto.common.PageResponse;
+import com.hogiabao7725.barofy.dto.common.PaginationRequest;
 import com.hogiabao7725.barofy.dto.product.request.AdminProductRequest;
 import com.hogiabao7725.barofy.dto.product.request.ProductFilterRequest;
 import com.hogiabao7725.barofy.dto.product.response.AdminProductDetailResponse;
@@ -20,6 +22,8 @@ import com.hogiabao7725.barofy.service.CategoryService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
@@ -86,16 +90,20 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ProductSummaryResponse> getActiveProducts(ProductFilterRequest request) {
+    public PageResponse<ProductSummaryResponse> getActiveProducts(
+            ProductFilterRequest request,
+            PaginationRequest pagination
+    ) {
         Specification<Product> spec = ProductSpecifications.build(request);
-        Sort sort = resolveSort(request != null ? request.sort() : null);
+        Pageable pageable = pagination.toPageable(resolveSort(pagination.sort()));
 
-        return productRepository.findAll(spec, sort).stream()
+        Page<ProductSummaryResponse> responsePage = productRepository.findAll(spec, pageable)
                 .map(product -> productMapper.toSummaryResponse(
                         product,
                         objectStorageService.getPublicUrl(product.getThumbnailKey())
-                ))
-                .toList();
+                ));
+
+        return PageResponse.from(responsePage);
     }
 
     @Override
