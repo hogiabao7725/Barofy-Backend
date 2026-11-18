@@ -76,6 +76,7 @@ dependencies {
 	implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
 	implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
 	implementation("org.springframework.ai:spring-ai-starter-model-google-genai-embedding")
+	implementation("org.springframework.ai:spring-ai-markdown-document-reader")
 
 	// Test platform
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
