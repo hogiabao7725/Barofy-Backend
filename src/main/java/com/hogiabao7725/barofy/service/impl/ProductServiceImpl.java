@@ -12,6 +12,7 @@ import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.ProductImage;
+import com.hogiabao7725.barofy.event.ProductUpdatedEvent;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.ProductMapper;
@@ -22,6 +23,7 @@ import com.hogiabao7725.barofy.service.CategoryService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -57,6 +59,8 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryService categoryService;
     private final ObjectStorageService objectStorageService;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Override
     @Transactional
     public AdminProductDetailResponse createProduct(AdminProductRequest request) {
@@ -73,6 +77,12 @@ public class ProductServiceImpl implements ProductService {
         List<ProductImage> savedImages = productImageRepository.saveAll(productImages);
 
         List<ProductImageResponse> imageResponses = toImageResponses(savedImages);
+
+        // Publish Event
+        eventPublisher.publishEvent(new ProductUpdatedEvent(
+                savedProduct.getId(),
+                ProductUpdatedEvent.Action.CREATED
+        ));
 
         return productMapper.toAdminDetailResponse(savedProduct, imageResponses);
     }
@@ -152,6 +162,12 @@ public class ProductServiceImpl implements ProductService {
         List<ProductImage> savedImages = productImageRepository.saveAll(productImages);
 
         List<ProductImageResponse> imageResponses = toImageResponses(savedImages);
+
+        // Publish Event
+        eventPublisher.publishEvent(new ProductUpdatedEvent(
+                product.getId(),
+                ProductUpdatedEvent.Action.UPDATED
+        ));
 
         return productMapper.toAdminDetailResponse(product, imageResponses);
     }

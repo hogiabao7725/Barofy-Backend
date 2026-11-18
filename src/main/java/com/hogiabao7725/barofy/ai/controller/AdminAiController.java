@@ -28,7 +28,7 @@ public class AdminAiController {
                 Map.of("chunksCount", chunks)
         );
     }
-    
+
     @PostMapping("/sync-products")
     public ApiResponse<Map<String, Object>> syncProducts() {
         int totalSynced = productVectorIndexer.syncAllProducts();
