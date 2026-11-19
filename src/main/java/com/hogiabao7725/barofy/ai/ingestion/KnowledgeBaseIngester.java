@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.ai.ingestion;
 
+import com.hogiabao7725.barofy.ai.constant.AiConstants;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.document.Document;
@@ -11,41 +12,39 @@ import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Service;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class KnowledgeBaseIngester {
 
-    private static final String KNOWLEDGE_BASE_PATH = "rag/store-knowledge-base.md";
-    private static final String DOC_TYPE = "POLICY";
-    private static final String DOC_SOURCE = "store-knowledge-base.md";
-    private static final String ID_PREFIX = "kb-chunk-";
-
     private final VectorStore vectorStore;
 
     public int ingestKnowledgeBase() {
-        log.info("Starting Knowledge Base ingestion from classpath: {}", KNOWLEDGE_BASE_PATH);
+        log.info("Starting Knowledge Base ingestion from classpath: {}", AiConstants.KNOWLEDGE_BASE_PATH);
 
         // Split by headers and rules to keep section context
         MarkdownDocumentReaderConfig config = MarkdownDocumentReaderConfig.builder()
                 .withHorizontalRuleCreateDocument(true)
                 .withIncludeCodeBlock(false)
                 .withIncludeBlockquote(true)
-                .withAdditionalMetadata("type", DOC_TYPE)
-                .withAdditionalMetadata("source", DOC_SOURCE)
+                .withAdditionalMetadata(AiConstants.METADATA_TYPE, AiConstants.METADATA_TYPE_POLICY)
+                .withAdditionalMetadata(AiConstants.METADATA_SOURCE, AiConstants.DOC_SOURCE)
                 .build();
 
         MarkdownDocumentReader reader = new MarkdownDocumentReader(
-                new ClassPathResource(KNOWLEDGE_BASE_PATH), config
+                new ClassPathResource(AiConstants.KNOWLEDGE_BASE_PATH), config
         );
 
         List<Document> chunks = buildChunks(reader.get());
 
         // Clear old policy vectors to keep ingestion idempotent
         Filter.Expression policyFilter = new FilterExpressionBuilder()
-                .eq("type", DOC_TYPE)
+                .eq(AiConstants.METADATA_TYPE, AiConstants.METADATA_TYPE_POLICY)
                 .build();
         vectorStore.delete(policyFilter);
 
@@ -62,16 +61,16 @@ public class KnowledgeBaseIngester {
         for (int i = 0; i < rawChunks.size(); i++) {
             Document raw = rawChunks.get(i);
             Map<String, Object> metadata = new HashMap<>(raw.getMetadata());
-            metadata.put("chunkIndex", i);
+            metadata.put(AiConstants.METADATA_CHUNK_INDEX, i);
 
-            String title = (String) metadata.get("title");
+            String title = (String) metadata.get(AiConstants.METADATA_TITLE);
             String text = raw.getText() != null ? raw.getText().trim() : "";
             if (title != null && !title.isBlank()) {
                 text = "### " + title.trim() + "\n\n" + text;
             }
 
             chunks.add(Document.builder()
-                    .id(ID_PREFIX + i)
+                    .id(AiConstants.ID_PREFIX_KB + i)
                     .text(text)
                     .metadata(metadata)
                     .build());

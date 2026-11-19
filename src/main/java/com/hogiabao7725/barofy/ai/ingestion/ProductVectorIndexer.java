@@ -1,5 +1,6 @@
 package com.hogiabao7725.barofy.ai.ingestion;
 
+import com.hogiabao7725.barofy.ai.constant.AiConstants;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.repository.ProductRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,11 +21,6 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 public class ProductVectorIndexer {
-
-    private static final String DOC_TYPE = "PRODUCT";
-    private static final int BATCH_SIZE = 50;
-    private static final long BATCH_DELAY_MS = 35_000L;
-    private static final String ID_PREFIX = "prod-";
 
     private final ProductRepository productRepository;
     private final VectorStore vectorStore;
@@ -47,7 +43,7 @@ public class ProductVectorIndexer {
 
         // Remove stale vectors to keep re-sync idempotent
         Filter.Expression productFilter = new FilterExpressionBuilder()
-                .eq("type", DOC_TYPE)
+                .eq(AiConstants.METADATA_TYPE, AiConstants.METADATA_TYPE_PRODUCT)
                 .build();
         vectorStore.delete(productFilter);
 
@@ -55,10 +51,10 @@ public class ProductVectorIndexer {
                 .map(this::buildProductDocument)
                 .toList();
 
-        // Batch requests (50 items/call)
+        // Batch requests
         int total = documents.size();
-        for (int i = 0; i < total; i += BATCH_SIZE) {
-            int end = Math.min(i + BATCH_SIZE, total);
+        for (int i = 0; i < total; i += AiConstants.BATCH_SIZE) {
+            int end = Math.min(i + AiConstants.BATCH_SIZE, total);
             vectorStore.accept(documents.subList(i, end));
 
             int progress = (int) Math.round(((double) end / total) * 100);
@@ -67,8 +63,8 @@ public class ProductVectorIndexer {
             // Delay for Free Limit
             if (end < total) {
                 try {
-                    log.info("Pacing batch: waiting {}s for Gemini quota window...", BATCH_DELAY_MS / 1000);
-                    Thread.sleep(BATCH_DELAY_MS);
+                    log.info("Pacing batch: waiting {}s for Gemini quota window...", AiConstants.BATCH_DELAY_MS / 1000);
+                    Thread.sleep(AiConstants.BATCH_DELAY_MS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new RuntimeException("Vector sync interrupted during batch pacing", e);
@@ -92,7 +88,7 @@ public class ProductVectorIndexer {
      * Deletes a product vector from pgvector (used only on hard delete).
      */
     public void deleteProductVector(UUID productId) {
-        String docId = ID_PREFIX + productId;
+        String docId = AiConstants.ID_PREFIX_PRODUCT + productId;
         vectorStore.delete(List.of(docId));
         log.info("Deleted product vector: id={}", docId);
     }
@@ -112,14 +108,14 @@ public class ProductVectorIndexer {
         ).trim();
 
         Map<String, Object> metadata = Map.of(
-                "type", DOC_TYPE,
-                "productId", product.getId().toString(),
-                "productName", product.getName(),
-                "category", product.getCategory().getName()
+                AiConstants.METADATA_TYPE, AiConstants.METADATA_TYPE_PRODUCT,
+                AiConstants.METADATA_PRODUCT_ID, product.getId().toString(),
+                AiConstants.METADATA_PRODUCT_NAME, product.getName(),
+                AiConstants.METADATA_CATEGORY, product.getCategory().getName()
         );
 
         return Document.builder()
-                .id(ID_PREFIX + product.getId())
+                .id(AiConstants.ID_PREFIX_PRODUCT + product.getId())
                 .text(content)
                 .metadata(metadata)
                 .build();
