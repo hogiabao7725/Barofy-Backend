@@ -1,8 +1,11 @@
 package com.hogiabao7725.barofy.ai.dto.response;
 
+import lombok.Builder;
+
 import java.math.BigDecimal;
 import java.util.UUID;
 
+@Builder
 public record AiProductCardResponse(
         UUID id,
         String name,

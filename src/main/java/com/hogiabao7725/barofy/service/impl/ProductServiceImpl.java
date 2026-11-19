@@ -33,10 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -220,6 +217,15 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public void updateRatingSummary(UUID productId, Integer totalReviews, BigDecimal averageRating) {
         productRepository.updateRatingSummary(productId, totalReviews, averageRating);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Product> getEntitiesWithCategoryByIds(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return productRepository.findAllWithCategoryByIdIn(ids);
     }
 
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {
