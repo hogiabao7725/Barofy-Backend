@@ -1,6 +1,7 @@
 package com.hogiabao7725.barofy.ai.service.impl;
 
 import com.hogiabao7725.barofy.ai.constant.AiConstants;
+import com.hogiabao7725.barofy.ai.dto.model.AiRagInternalResult;
 import com.hogiabao7725.barofy.ai.dto.request.AiChatRequest;
 import com.hogiabao7725.barofy.ai.dto.response.AiChatResponse;
 import com.hogiabao7725.barofy.ai.dto.response.AiProductCardResponse;
@@ -10,6 +11,7 @@ import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.util.StringUtils;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -79,23 +81,15 @@ public class AiChatServiceImpl implements AiChatService {
                 .stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
 
-        // Step 5: Rank & Filter — 3-state matrix, max 4 cards
-        List<AiProductCardResponse> suggestedProducts = candidateIds.stream()
+        // Step 5: Rank candidate products by 3-state inventory matrix
+        List<Product> rankedProducts = candidateIds.stream()
                 .map(productMap::get)
                 .filter(Objects::nonNull)
-                .sorted(Comparator.comparingInt(product -> getStatusPriority(determineProductStatus(product))))
-                .limit(AiConstants.MAX_SUGGESTED_PRODUCTS)
-                .map(product -> AiProductCardResponse.builder()
-                        .id(product.getId())
-                        .name(product.getName())
-                        .price(product.getPrice())
-                        .stock(product.getStock())
-                        .status(determineProductStatus(product))
-                        .imageUrl(objectStorageService.getPublicUrl(product.getThumbnailKey()))
-                        .rating(product.getAverageRating())
-                        .reviewsCount(product.getTotalReviews())
-                        .categoryName(product.getCategory().getName())
-                        .build())
+                .sorted(Comparator.comparingInt(product -> {
+                            var status = determineProductStatus(product);
+                            return getStatusPriority(status);
+                        }
+                ))
                 .toList();
 
         // Step 6: Construct Augmented Context (policy + product)
@@ -107,17 +101,14 @@ public class AiChatServiceImpl implements AiChatService {
                 .collect(Collectors.joining("\n\n---\n\n"));
 
         String productContext;
-        if (suggestedProducts.isEmpty()) {
-            productContext = "Không tìm thấy sản phẩm nào phù hợp trong kho.";
+        if (rankedProducts.isEmpty()) {
+            productContext = "Không tìm thấy sản phẩm nào trong kho.";
         } else {
             StringBuilder sb = new StringBuilder();
-            for (AiProductCardResponse card : suggestedProducts) {
-                Product product = productMap.get(card.id());
-                String description = product != null && product.getDescription() != null
-                        ? product.getDescription()
-                        : "Không có mô tả.";
+            for (Product product : rankedProducts) {
                 sb.append(String.format("""
-                        - Tên sản phẩm: %s
+                        - Mã ID: %s
+                          Tên sản phẩm: %s
                           Danh mục: %s
                           Giá niêm yết: %,.0f VND
                           Số lượng tồn kho: %d
@@ -125,18 +116,20 @@ public class AiChatServiceImpl implements AiChatService {
                           Đánh giá: %.1f sao (%d đánh giá)
                           Mô tả: %s
                         """,
-                        card.name(),
-                        card.categoryName(),
-                        card.price(),
-                        card.stock(),
-                        card.status().name(),
-                        card.rating() != null ? card.rating() : BigDecimal.ZERO,
-                        card.reviewsCount() != null ? card.reviewsCount() : 0,
-                        description
+                        product.getId(),
+                        product.getName(),
+                        product.getCategory().getName(),
+                        product.getPrice(),
+                        product.getStock(),
+                        determineProductStatus(product).name(),
+                        product.getAverageRating() != null ? product.getAverageRating() : BigDecimal.ZERO,
+                        product.getTotalReviews() != null ? product.getTotalReviews() : 0,
+                        product.getDescription() != null ? product.getDescription() : "Không có mô tả."
                 )).append("\n");
             }
             productContext = sb.toString().trim();
         }
+
         // Step 7: Sliding window history (6 messages)
         List<AiChatRequest.ChatMessage> rawHistory = request.history();
 
@@ -154,25 +147,50 @@ public class AiChatServiceImpl implements AiChatService {
         String augmentedUserPrompt = String.format("""
                 [CHÍNH SÁCH CỬA HÀNG]
                 %s
-
-                [SẢN PHẨM PHÙ HỢP]
+                [SẢN PHẨM PHÙ HỢP TRONG KHO]
                 %s
-
                 [CÂU HỎI CỦA KHÁCH HÀNG]
                 %s
+                [QUY TẮC CHỌN SẢN PHẨM CHO recommendedProductIds]
+                1. Nếu câu hỏi là CHÍNH SÁCH, ĐỔI TRẢ, BẢO HÀNH CHUNG hoặc không có nhu cầu mua sắm: Trả về recommendedProductIds là danh sách rỗng [].
+                2. Nếu câu hỏi là TÌM KIẾM, HỎI GIÁ hoặc TƯ VẤN MUA HÀNG: Chọn từ 1 đến tối đa 4 Mã ID sản phẩm phù hợp nhất trong [SẢN PHẨM PHÙ HỢP TRONG KHO].
+                3. Tuyệt đối KHÔNG tự bịa ra Mã ID không có trong danh sách trên.
                 """, policyContext, productContext, userQuery);
 
-        String reply = chatClient.prompt()
+        AiRagInternalResult result = chatClient.prompt()
                 .messages(historyMessages)
                 .user(augmentedUserPrompt)
                 .call()
-                .content();
-
-        if (reply == null || reply.isBlank()) {
-            reply = "Xin lỗi bạn, Barofy AI tạm thời chưa thể phản hồi câu hỏi này. Bạn vui lòng thử lại hoặc gửi email tới support@barofy.com để được hỗ trợ nhé!";
-        }
+                .entity(AiRagInternalResult.class);
 
         // Step 9: Assemble & return response
+        String reply = (result != null && StringUtils.hasText(result.reply()))
+                ? result.reply().trim()
+                : "Xin lỗi bạn, Barofy AI tạm thời chưa thể phản hồi câu hỏi này. Bạn vui lòng thử lại sau nhé!";
+
+        List<UUID> selectedProductIds = (result == null || result.recommendedProductIds() == null)
+                ? List.of()
+                : result.recommendedProductIds().stream()
+                .map(this::toUuidOrNull)
+                .filter(Objects::nonNull)
+                .toList();
+
+        List<AiProductCardResponse> suggestedProducts = selectedProductIds.stream()
+                .map(productMap::get)
+                .filter(Objects::nonNull)
+                .limit(AiConstants.MAX_SUGGESTED_PRODUCTS)
+                .map(product -> AiProductCardResponse.builder()
+                        .id(product.getId())
+                        .name(product.getName())
+                        .price(product.getPrice())
+                        .stock(product.getStock())
+                        .status(determineProductStatus(product))
+                        .imageUrl(objectStorageService.getPublicUrl(product.getThumbnailKey()))
+                        .rating(product.getAverageRating())
+                        .reviewsCount(product.getTotalReviews())
+                        .categoryName(product.getCategory().getName())
+                        .build())
+                .toList();
         return new AiChatResponse(reply, suggestedProducts);
     }
 
@@ -192,5 +210,17 @@ public class AiChatServiceImpl implements AiChatService {
             case OUT_OF_STOCK -> 1;
             case DISCONTINUED -> 2;
         };
+    }
+
+    private UUID toUuidOrNull(String idStr) {
+        if (idStr == null || idStr.isBlank()) {
+            return null;
+        }
+        try {
+            return UUID.fromString(idStr.trim());
+        } catch (IllegalArgumentException e) {
+            log.warn("Gemini returned invalid UUID format: '{}'", idStr);
+            return null;
+        }
     }
 }
