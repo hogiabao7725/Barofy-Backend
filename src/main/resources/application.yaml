@@ -96,6 +96,7 @@ logging:
   level:
     root: info
     com.hogiabao7725.barofy: debug
+    org.springframework.ai.chat.client.advisor: debug
 
 server:
   port: 8080
