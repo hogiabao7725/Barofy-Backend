@@ -7,7 +7,8 @@ public final class AiConstants {
     }
 
     // === RAG Search Parameters ===
-    public static final double SIMILARITY_THRESHOLD = 0.58;
+    public static final double POLICY_SIMILARITY_THRESHOLD = 0.55;
+    public static final double PRODUCT_SIMILARITY_THRESHOLD = 0.60;
     public static final int POLICY_TOP_K = 4;
     public static final int PRODUCT_TOP_K = 10;
     public static final int MAX_SUGGESTED_PRODUCTS = 4;
