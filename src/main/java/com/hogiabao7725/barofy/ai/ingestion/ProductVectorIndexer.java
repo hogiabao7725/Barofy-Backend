@@ -95,10 +95,10 @@ public class ProductVectorIndexer {
 
     private Document buildProductDocument(Product product) {
         String content = """
-                Product Name: %s
-                Category: %s
-                Average Rating: %.1f / 5.0
-                Description & Specifications:
+                Tên sản phẩm: %s
+                Danh mục: %s
+                Đánh giá: %.1f / 5.0 sao
+                Mô tả & Thông số:
                 %s
                 """.formatted(
                 product.getName(),
