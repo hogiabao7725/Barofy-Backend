@@ -70,7 +70,7 @@ public class AiChatServiceImpl implements AiChatService {
                 .toList();
 
         Map<UUID, Product> productMap = candidateIds.isEmpty()
-                ? Collections.emptyMap()
+                ? new HashMap<>()
                 : productService.getEntitiesWithCategoryByIds(candidateIds)
                 .stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
@@ -131,6 +131,16 @@ public class AiChatServiceImpl implements AiChatService {
                 .map(this::toUuidOrNull)
                 .filter(Objects::nonNull)
                 .toList();
+
+        // Hydrate missing historical products by current RAG search
+        List<UUID> missingIds = selectedProductIds.stream()
+                .filter(id -> !productMap.containsKey(id))
+                .toList();
+
+        if (!missingIds.isEmpty()) {
+            productService.getEntitiesWithCategoryByIds(missingIds)
+                    .forEach(p -> productMap.put(p.getId(), p));
+        }
 
         List<AiProductCardResponse> suggestedProducts = selectedProductIds.stream()
                 .map(productMap::get)
