@@ -38,3 +38,7 @@ out/
 
 ### Env ###
 **/.env
+
+### Logs ###
+logs/
+*.log
