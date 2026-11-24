@@ -15,6 +15,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -49,4 +50,7 @@ public interface ProductRepository extends JpaRepository<Product, UUID>, JpaSpec
     @Modifying
     @Query("UPDATE Product p SET p.totalReviews = :totalReviews, p.averageRating = :averageRating WHERE p.id = :id")
     void updateRatingSummary(@Param("id") UUID id, @Param("totalReviews") Integer totalReviews, @Param("averageRating") BigDecimal averageRating);
+
+    @EntityGraph(attributePaths = {"category"})
+    List<Product> findAllWithCategoryByIdIn(Collection<UUID> ids);
 }

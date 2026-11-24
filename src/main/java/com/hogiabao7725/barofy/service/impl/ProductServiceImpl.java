@@ -12,6 +12,7 @@ import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Category;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.entity.ProductImage;
+import com.hogiabao7725.barofy.event.ProductUpdatedEvent;
 import com.hogiabao7725.barofy.exception.AppException;
 import com.hogiabao7725.barofy.exception.ErrorCode;
 import com.hogiabao7725.barofy.mapper.ProductMapper;
@@ -22,6 +23,7 @@ import com.hogiabao7725.barofy.service.CategoryService;
 import com.hogiabao7725.barofy.service.ObjectStorageService;
 import com.hogiabao7725.barofy.service.ProductService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -31,10 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
-import java.util.UUID;
+import java.util.*;
 
 @Service
 @RequiredArgsConstructor
@@ -57,6 +56,8 @@ public class ProductServiceImpl implements ProductService {
     private final CategoryService categoryService;
     private final ObjectStorageService objectStorageService;
 
+    private final ApplicationEventPublisher eventPublisher;
+
     @Override
     @Transactional
     public AdminProductDetailResponse createProduct(AdminProductRequest request) {
@@ -73,6 +74,12 @@ public class ProductServiceImpl implements ProductService {
         List<ProductImage> savedImages = productImageRepository.saveAll(productImages);
 
         List<ProductImageResponse> imageResponses = toImageResponses(savedImages);
+
+        // Publish Event
+        eventPublisher.publishEvent(new ProductUpdatedEvent(
+                savedProduct.getId(),
+                ProductUpdatedEvent.Action.CREATED
+        ));
 
         return productMapper.toAdminDetailResponse(savedProduct, imageResponses);
     }
@@ -153,6 +160,12 @@ public class ProductServiceImpl implements ProductService {
 
         List<ProductImageResponse> imageResponses = toImageResponses(savedImages);
 
+        // Publish Event
+        eventPublisher.publishEvent(new ProductUpdatedEvent(
+                product.getId(),
+                ProductUpdatedEvent.Action.UPDATED
+        ));
+
         return productMapper.toAdminDetailResponse(product, imageResponses);
     }
 
@@ -204,6 +217,15 @@ public class ProductServiceImpl implements ProductService {
     @Transactional
     public void updateRatingSummary(UUID productId, Integer totalReviews, BigDecimal averageRating) {
         productRepository.updateRatingSummary(productId, totalReviews, averageRating);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Product> getEntitiesWithCategoryByIds(Collection<UUID> ids) {
+        if (ids == null || ids.isEmpty()) {
+            return Collections.emptyList();
+        }
+        return productRepository.findAllWithCategoryByIdIn(ids);
     }
 
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {

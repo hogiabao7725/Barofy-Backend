@@ -15,6 +15,7 @@ java {
 
 repositories {
 	mavenCentral()
+	maven { url = uri("https://repo.spring.io/milestone") }
 }
 
 dependencies {
@@ -69,6 +70,13 @@ dependencies {
 	// S3
 	implementation(platform("software.amazon.awssdk:bom:2.55.6"))
 	implementation("software.amazon.awssdk:s3")
+
+	// Spring AI & Vector Store
+	implementation(platform("org.springframework.ai:spring-ai-bom:2.0.2"))
+	implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
+	implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
+	implementation("org.springframework.ai:spring-ai-starter-model-google-genai-embedding")
+	implementation("org.springframework.ai:spring-ai-markdown-document-reader")
 
 	// Test platform
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")

@@ -11,6 +11,7 @@ import com.hogiabao7725.barofy.dto.product.response.ProductSummaryResponse;
 import com.hogiabao7725.barofy.entity.Product;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -41,5 +42,8 @@ public interface ProductService {
     void restoreStock(UUID productId, int quantity);
 
     void updateRatingSummary(UUID productId, Integer totalReviews, BigDecimal averageRating);
+
+    // RAG
+    List<Product> getEntitiesWithCategoryByIds(Collection<UUID> ids);
 }
 
