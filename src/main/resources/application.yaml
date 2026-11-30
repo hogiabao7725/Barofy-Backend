@@ -108,9 +108,10 @@ langchain4j:
       max-retries: 2
     embedding-model:
       api-key: ${GEMINI_API_KEY}
-      model-name: ${EMBEDDING_MODEL:text-embedding-004}
+      model-name: ${EMBEDDING_MODEL:gemini-embedding-001}
       timeout: 30s
       max-retries: 2
+      output-dimensionality: 768
 
 server:
   port: 8080

@@ -7,44 +7,6 @@
 
 ---
 
-## Mục Lục
-
-* [Chương 1: Tổng Quan Thương Hiệu & Danh Mục Sản Phẩm](#chuong-1-tong-quan-thuong-hieu--danh-muc-san-pham)
-  * [1.1. Giới thiệu về Barofy](#11-gioi-thieu-ve-barofy)
-  * [1.2. Cam kết chất lượng dịch vụ](#12-cam-ket-chat-luong-dich-vu)
-  * [1.3. 8 Ngành hàng sản phẩm chủ lực](#13-8-nganh-hang-san-pham-chu-luc)
-* [Chương 2: Hướng Dẫn Mua Sắm & Trải Nghiệm Ứng Dụng](#chuong-2-huong-dan-mua-sam--trai-nghiem-ung-dung)
-  * [2.1. Quy trình mua sắm tiêu chuẩn 4 bước](#21-quy-trinh-mua-sam-tieu-chuan-4-buoc)
-  * [2.2. Phương thức thanh toán được hỗ trợ](#22-phuong-thuc-thanh-toan-duoc-ho-tro)
-  * [2.3. Tương tác với Trợ lý Mua sắm Barofy AI](#23-tuong-tac-voi-tro-ly-mua-sam-barofy-ai)
-* [Chương 3: Chính Sách Vận Chuyển, Đóng Gói & Đồng Kiểm](#chuong-3-chinh-sach-van-chuyen-dong-goi--dong-kiem)
-  * [3.1. Thời gian giao hàng & Các tuyến vận chuyển](#31-thoi-gian-giao-hang--cac-tuyen-van-chuyen)
-  * [3.2. Biểu phí giao hàng, Thuế VAT & Cách tính hóa đơn](#32-bieu-phi-giao-hang-thue-vat--cach-tinh-hoa-don)
-  * [3.3. Quy chuẩn đóng gói hàng điện tử giá trị cao](#33-quy-chuan-dong-goi-hang-dien-tu-gia-tri-cao)
-  * [3.4. Quy định đồng kiểm 100% khi nhận hàng](#34-quy-dinh-dong-kiem-100-khi-nhan-hang)
-* [Chương 4: Chính Sách Bảo Hành, Đổi Trả & Hoàn Tiền](#chuong-4-chinh-sach-bao-hanh-doi-tra--hoan-tien)
-  * [4.1. Cam kết 1-Đổi-1 trong vòng 30 ngày](#41-cam-ket-1-doi-1-trong-vong-30-ngay)
-  * [4.2. Thời hạn bảo hành theo từng ngành hàng](#42-thoi-han-bao-hanh-theo-tung-nganh-hang)
-  * [4.3. Chính sách điểm chết màn hình (Dead Pixel)](#43-chinh-sach-diem-chet-man-hinh-dead-pixel)
-  * [4.4. Bảo hành pin và phụ kiện củ cáp sạc](#44-bao-hanh-pin-va-phu-kien-cu-cap-sac)
-  * [4.5. Các trường hợp từ chối bảo hành](#45-cac-truong-hop-tu-choi-bao-hanh)
-  * [4.6. Quy trình tiếp nhận đổi trả & hoàn tiền](#46-quy-trinh-tiep-nhan-doi-tra--hoan-tien)
-* [Chương 5: Quy Chuẩn Dịch Vụ, Đánh Giá & An Toàn Dữ Liệu](#chuong-5-quy-chuan-dich-vu-danh-gia--an-toan-du-lieu)
-  * [5.1. Cơ chế đánh giá & nhận xét sản phẩm chính chủ](#51-co-che-danh-gia--nhan-xet-san-pham-chinh-chu)
-  * [5.2. Quy chuẩn bảo mật dữ liệu cá nhân khi gửi đổi trả & bảo hành](#52-quy-chuan-bao-mat-du-lieu-ca-nhan-khi-gui-doi-tra--bao-hanh)
-  * [5.3. Quy định về vỏ hộp và phụ kiện khi thực hiện quyền đổi mới 30 ngày](#53-quy-dinh-ve-vo-hop-va-phu-kien-khi-thuc-hien-quyen-doi-moi-30-ngay)
-  * [5.4. Sổ địa chỉ linh hoạt & Cam kết thời gian phản hồi khiếu nại](#54-so-dia-chi-linh-hoat--cam-ket-thoi-gian-phan-hoi-khieu-nai)
-* [Chương 6: Cẩm Nang Sử Dụng & Bảo Quản Thiết Bị Số](#chuong-6-cam-nang-su-dung--bao-quan-thiet-bi-so)
-  * [6.1. Quy tắc bảo vệ tuổi thọ pin Lithium-ion](#61-quy-tac-bao-ve-tuoi-tho-pin-lithium-ion)
-  * [6.2. Tiêu chuẩn kháng nước & bụi (IP67, IP68, 5ATM)](#62-tieu-chuan-khang-nuoc--bui-ip67-ip68-5atm)
-  * [6.3. Quy trình vệ sinh màn hình và linh kiện số](#63-quy-trinh-ve-sinh-man-hinh-va-linh-kien-so)
-* [Chương 7: Bộ 35 Câu Hỏi Thường Gặp (Master FAQ)](#chuong-7-bo-35-cau-hoi-thuong-gap-master-faq)
-  * [Nhóm 1: Dịch vụ bán hàng, Tài khoản & Hỗ trợ kỹ thuật](#nhom-1-dich-vu-ban-hang-tai-khoan--ho-tro-ky-thuat)
-  * [Nhóm 2: Phần cứng & Độ tương thích thiết bị](#nhom-2-phan-cung--do-tuong-thich-thiet-bi)
-  * [Nhóm 3: Đơn hàng, Giao nhận, Bảo hành & Sự cố](#nhom-3-don-hang-giao-nhan-bao-hanh--su-co)
-
----
-
 ## Chương 1: Tổng Quan Thương Hiệu & Danh Mục Sản Phẩm
 
 ### 1.1. Giới thiệu về Barofy
