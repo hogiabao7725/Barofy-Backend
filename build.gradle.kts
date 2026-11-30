@@ -78,6 +78,12 @@ dependencies {
 	implementation("org.springframework.ai:spring-ai-starter-model-google-genai-embedding")
 	implementation("org.springframework.ai:spring-ai-markdown-document-reader")
 
+	// Langchain4j
+	implementation(platform("dev.langchain4j:langchain4j-bom:1.24.1"))
+	implementation("dev.langchain4j:langchain4j-spring-boot-starter")
+	implementation("dev.langchain4j:langchain4j-google-ai-gemini-spring-boot-starter")
+	implementation("dev.langchain4j:langchain4j-pgvector")
+
 	// Test platform
 	testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
