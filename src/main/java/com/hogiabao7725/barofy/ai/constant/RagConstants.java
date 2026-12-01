@@ -10,6 +10,7 @@ public final class RagConstants {
     public static final int EMBEDDING_DIMENSION = 768;
     public static final int RETRIEVER_MAX_RESULTS = 5;
     public static final double RETRIEVER_MIN_SCORE = 0.6;
+    public static final int CHAT_MEMORY_MAX_MESSAGES = 6;
 
     // ===== Knowledge Base Ingestion =====
     public static final String KNOWLEDGE_BASE_PATH = "rag/store-knowledge-base.md";
