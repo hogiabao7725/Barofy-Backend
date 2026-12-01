@@ -2,7 +2,7 @@ package com.hogiabao7725.barofy.ai.ingestion;
 
 import com.hogiabao7725.barofy.ai.constant.RagConstants;
 import com.hogiabao7725.barofy.entity.Product;
-import com.hogiabao7725.barofy.repository.ProductRepository;
+import com.hogiabao7725.barofy.service.ProductService;
 import dev.langchain4j.data.document.Metadata;
 import dev.langchain4j.data.embedding.Embedding;
 import dev.langchain4j.data.segment.TextSegment;
@@ -11,8 +11,6 @@ import dev.langchain4j.store.embedding.EmbeddingStore;
 import dev.langchain4j.store.embedding.filter.Filter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -24,7 +22,7 @@ import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metad
 @RequiredArgsConstructor
 public class ProductVectorIndexer {
 
-    private final ProductRepository productRepository;
+    private final ProductService productService;
     private final EmbeddingModel embeddingModel;
     private final EmbeddingStore<TextSegment> embeddingStore;
 
@@ -34,10 +32,7 @@ public class ProductVectorIndexer {
     public int syncAllProducts() {
         log.info("Starting full product vector synchronization");
 
-        List<Product> products = productRepository.findAll(
-                Specification.unrestricted(),
-                Sort.by("id").ascending()
-        );
+        List<Product> products = productService.getAllEntitiesForIndexing();
 
         if (products.isEmpty()) {
             log.warn("No products found to index");

@@ -2,7 +2,7 @@ package com.hogiabao7725.barofy.ai.listener;
 
 import com.hogiabao7725.barofy.ai.ingestion.ProductVectorIndexer;
 import com.hogiabao7725.barofy.event.ProductUpdatedEvent;
-import com.hogiabao7725.barofy.repository.ProductRepository;
+import com.hogiabao7725.barofy.service.ProductService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -15,7 +15,7 @@ import org.springframework.transaction.event.TransactionalEventListener;
 @RequiredArgsConstructor
 public class ProductVectorEventListener {
 
-    private final ProductRepository productRepository;
+    private final ProductService productService;
     private final ProductVectorIndexer productVectorIndexer;
 
     @Async
@@ -30,7 +30,7 @@ public class ProductVectorEventListener {
         try {
             if (event.action() == ProductUpdatedEvent.Action.CREATED
                     || event.action() == ProductUpdatedEvent.Action.UPDATED) {
-                productRepository.findWithCategoryById(event.productId()).ifPresentOrElse(
+                productService.getEntityWithCategoryById(event.productId()).ifPresentOrElse(
                         productVectorIndexer::syncSingleProduct,
                         () -> log.warn("Product not found for vector sync: id={}", event.productId())
                 );

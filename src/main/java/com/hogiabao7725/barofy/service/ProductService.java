@@ -13,6 +13,7 @@ import com.hogiabao7725.barofy.entity.Product;
 import java.math.BigDecimal;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface ProductService {
@@ -44,6 +45,10 @@ public interface ProductService {
     void updateRatingSummary(UUID productId, Integer totalReviews, BigDecimal averageRating);
 
     // RAG
+    Optional<Product> getEntityWithCategoryById(UUID id);
+
     List<Product> getEntitiesWithCategoryByIds(Collection<UUID> ids);
+
+    List<Product> getAllEntitiesForIndexing();
 }
 
