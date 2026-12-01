@@ -106,6 +106,8 @@ langchain4j:
       temperature: 0.3
       timeout: 60s
       max-retries: 2
+      return-thinking: true
+      send-thinking: true
     embedding-model:
       api-key: ${GEMINI_API_KEY}
       model-name: ${EMBEDDING_MODEL:gemini-embedding-001}
