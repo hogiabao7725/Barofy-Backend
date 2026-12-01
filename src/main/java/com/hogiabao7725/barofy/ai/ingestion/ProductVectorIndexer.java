@@ -1,6 +1,6 @@
 package com.hogiabao7725.barofy.ai.ingestion;
 
-import com.hogiabao7725.barofy.ai.constant.AiConstants;
+import com.hogiabao7725.barofy.ai.constant.RagConstants;
 import com.hogiabao7725.barofy.entity.Product;
 import com.hogiabao7725.barofy.repository.ProductRepository;
 import dev.langchain4j.data.document.Metadata;
@@ -24,9 +24,6 @@ import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metad
 @RequiredArgsConstructor
 public class ProductVectorIndexer {
 
-    private static final String METADATA_KEY_TYPE = "type";
-    public static final String METADATA_TYPE_PRODUCT = "PRODUCT";
-
     private final ProductRepository productRepository;
     private final EmbeddingModel embeddingModel;
     private final EmbeddingStore<TextSegment> embeddingStore;
@@ -49,12 +46,13 @@ public class ProductVectorIndexer {
 
         // Remove stale product vectors
         embeddingStore.removeAll(
-                metadataKey(METADATA_KEY_TYPE).isEqualTo(METADATA_TYPE_PRODUCT)
+                metadataKey(RagConstants.METADATA_KEY_TYPE)
+                        .isEqualTo(RagConstants.METADATA_TYPE_PRODUCT)
         );
 
         int total = products.size();
-        for (int i = 0; i < total; i += AiConstants.BATCH_SIZE) {
-            int end = Math.min(i + AiConstants.BATCH_SIZE, total);
+        for (int i = 0; i < total; i += RagConstants.PRODUCT_BATCH_SIZE) {
+            int end = Math.min(i + RagConstants.PRODUCT_BATCH_SIZE, total);
             List<TextSegment> segments = products.subList(i, end).stream()
                     .map(this::buildProductSegment)
                     .toList();
@@ -68,8 +66,8 @@ public class ProductVectorIndexer {
             // Delay to respect Gemini free-tier rate limits
             if (end < total) {
                 try {
-                    log.info("Pacing batch: waiting {}s for Gemini quota window...", AiConstants.BATCH_DELAY_MS / 1000);
-                    Thread.sleep(AiConstants.BATCH_DELAY_MS);
+                    log.info("Pacing batch: waiting {}s for Gemini quota window...", RagConstants.PRODUCT_BATCH_DELAY_MS / 1000);
+                    Thread.sleep(RagConstants.PRODUCT_BATCH_DELAY_MS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new RuntimeException("Vector sync interrupted during batch pacing", e);
@@ -85,9 +83,8 @@ public class ProductVectorIndexer {
      * Replaces a single product vector in pgvector on creation or update.
      */
     public void syncSingleProduct(Product product) {
-        Filter existingVectorFilter =
-                metadataKey(AiConstants.METADATA_TYPE).isEqualTo(AiConstants.METADATA_TYPE_PRODUCT)
-                .and(metadataKey(AiConstants.METADATA_PRODUCT_ID).isEqualTo(product.getId().toString()));
+        Filter existingVectorFilter = metadataKey(RagConstants.METADATA_KEY_TYPE).isEqualTo(RagConstants.METADATA_TYPE_PRODUCT)
+                .and(metadataKey(RagConstants.METADATA_KEY_PRODUCT_ID).isEqualTo(product.getId().toString()));
         embeddingStore.removeAll(existingVectorFilter);
 
         TextSegment segment = buildProductSegment(product);
@@ -111,10 +108,10 @@ public class ProductVectorIndexer {
                 product.getDescription()
         ).trim();
 
-        Metadata metadata = Metadata.from(AiConstants.METADATA_TYPE, AiConstants.METADATA_TYPE_PRODUCT)
-                .put(AiConstants.METADATA_PRODUCT_ID, product.getId().toString())
-                .put(AiConstants.METADATA_PRODUCT_NAME, product.getName())
-                .put(AiConstants.METADATA_CATEGORY, product.getCategory().getName());
+        Metadata metadata = Metadata.from(RagConstants.METADATA_KEY_TYPE, RagConstants.METADATA_TYPE_PRODUCT)
+                .put(RagConstants.METADATA_KEY_PRODUCT_ID, product.getId().toString())
+                .put(RagConstants.METADATA_KEY_PRODUCT_NAME, product.getName())
+                .put(RagConstants.METADATA_KEY_CATEGORY, product.getCategory().getName());
 
         return new TextSegment(content, metadata);
     }
