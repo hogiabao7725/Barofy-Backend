@@ -9,6 +9,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -31,5 +32,8 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
         GROUP BY o.status
     """)
     List<OrderStatusCount> countOrdersByStatus(@Param("userId") UUID userId);
+
+    // For AI
+    List<Order> findAllByOrderNumberInAndUserId(Collection<String> orderNumbers, UUID userId);
 }
 

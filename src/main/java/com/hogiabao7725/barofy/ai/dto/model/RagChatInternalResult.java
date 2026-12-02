@@ -9,6 +9,9 @@ public record RagChatInternalResult(
         String reply,
 
         @Description("List of up to 4 most relevant product UUIDs from searchProducts results (empty list [] if policy-only query)")
-        List<String> recommendedProductIds
+        List<String> recommendedProductIds,
+
+        @Description("List of up to 5 order numbers (e.g., ORD-...) from getMyOrders results (empty list [] if product-only or policy-only query)")
+        List<String> recommendedOrderNumbers
 ) {
 }

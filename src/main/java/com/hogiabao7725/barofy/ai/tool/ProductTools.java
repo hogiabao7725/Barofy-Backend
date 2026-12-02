@@ -23,10 +23,12 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-@Component
+@Component(ProductTools.BEAN_NAME)
 @RequiredArgsConstructor
 @Slf4j
 public class ProductTools {
+
+    public static final String BEAN_NAME = "productTools";
 
     private final EmbeddingModel embeddingModel;
     private final EmbeddingStore<TextSegment> embeddingStore;

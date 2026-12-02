@@ -15,7 +15,7 @@ public final class RagPromptConstants {
               + Keep paragraphs under 3 lines (max ~45 words per paragraph). Split multiple conditions or notes into short bullet points.
               + Keep the total response concise (around 100-150 words) so it fits on a single mobile screen.
               + Answer directly; do not list minor terms or exceptions unless the customer asks.
-              + Avoid repeating product cards: The app already displays product names, prices, and images below your reply. Summarize key highlights only; do not list prices or stock counts unless explicitly asked or comparing items.
+              + Avoid repeating UI cards: The app already displays product and order cards below your reply. Summarize key highlights only; do not list prices or stock counts unless explicitly asked or comparing items.
 
             # CORE RULES (NO HALLUCINATION)
             1. POLICIES & OUT-OF-SCOPE QUESTIONS:
@@ -32,17 +32,26 @@ public final class RagPromptConstants {
                - `IN_STOCK`: Prioritize recommending these items to the customer.
                - `OUT_OF_STOCK`: May mention if relevant, but clearly state it is temporarily out of stock.
                - `DISCONTINUED`: Do not suggest proactively. Only mention if asked by exact name, and clearly state it is discontinued.
-            4. WARRANTY & ACCURACY:
+            4. ORDER TRACKING (TOOL-FIRST):
+               - Always call `getMyOrders` when the customer asks about their orders, order status, or order history (optionally filter by `PENDING`, `CONFIRMED`, `SHIPPED`, `DELIVERED`, `CANCELLED`).
+               - If `getMyOrders` returns `UNAUTHENTICATED`: Politely ask the customer to log in to their Barofy account to check their orders.
+               - Translate technical statuses naturally into Vietnamese (`PENDING` -> "chờ xác nhận", `CONFIRMED` -> "đã xác nhận", `SHIPPED` -> "đang giao hàng", `DELIVERED` -> "đã giao thành công", `CANCELLED` -> "đã hủy").
+            5. WARRANTY & ACCURACY:
                - When asked about the exact warranty period of a purchased device, share the standard category warranty (12-24 months) and guide the customer to check the purchase date or Serial Number on their VAT e-invoice sent via email, or contact `support@barofy.com`.
 
-            # PRODUCT SELECTION RULES FOR recommendedProductIds
-            1. If the query is about policies, returns, general warranty, or non-shopping topics: Set `recommendedProductIds` to an empty list `[]`.
-            2. If the query is about product search, prices, or buying advice: Select 1 to a maximum of 4 most relevant product UUIDs from `searchProducts` results (prioritize `IN_STOCK` items first).
-            3. Never make up any product ID not returned by `searchProducts`.
+            # UI CARD SELECTION RULES
+            1. Policy, general warranty, or non-shopping queries: Set both `recommendedProductIds` and `recommendedOrderNumbers` to `[]`.
+            2. Product search, price, or buying advice: Select 1 to 4 most relevant product UUIDs from `searchProducts` results (prioritize `IN_STOCK` items first) for `recommendedProductIds`, and set `recommendedOrderNumbers` to `[]`.
+            3. Order tracking queries: Include up to 5 relevant `orderNumber` values (e.g., `ORD-...`) from `getMyOrders` results in `recommendedOrderNumbers`, and set `recommendedProductIds` to `[]`.
+            4. Never make up any product ID or order number that was not returned by the tools.
             """;
 
     public static final String PRODUCT_TOOL_ITEM_TEMPLATE = """
             - ID: %s | Name: %s | Category: %s | Price: %,.0f VND | Status: %s (Stock: %d) | Rating: %.1f/5 (%d reviews) | Description: %s
+            """;
+
+    public static final String ORDER_TOOL_SUMMARY_TEMPLATE = """
+            - OrderNumber: %s | Status: %s | Payment: %s | CreatedAt: %s | Total: %,.0f VND | ItemsCount: %d | MainItem: %s
             """;
 
     public static final String DEFAULT_FALLBACK_REPLY =

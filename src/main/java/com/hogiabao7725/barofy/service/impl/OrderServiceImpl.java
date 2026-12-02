@@ -185,6 +185,15 @@ public class OrderServiceImpl implements OrderService {
         return orderMapper.toDetailResponse(savedOrder, itemResponses, false);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<Order> getEntitiesByOrderNumberInAndUserId(Collection<String> orderNumbers, UUID userId) {
+        if (orderNumbers == null || orderNumbers.isEmpty()) {
+            return List.of();
+        }
+        return orderRepository.findAllByOrderNumberInAndUserId(orderNumbers, userId);
+    }
+
     private BigDecimal deductStockAndComputeSubtotal(List<CartItem> items) {
         BigDecimal subtotal = BigDecimal.ZERO;
         for (CartItem item : items) {

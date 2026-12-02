@@ -8,6 +8,7 @@ import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.entity.Order;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -34,5 +35,8 @@ public interface OrderService {
     List<UUID> getExpiredPendingOrderIds(Instant cutoffTime);
 
     void cancelExpiredOrder(UUID orderId);
+
+    // Internals - For AI
+    List<Order> getEntitiesByOrderNumberInAndUserId(Collection<String> orderNumbers, UUID userId);
 }
 

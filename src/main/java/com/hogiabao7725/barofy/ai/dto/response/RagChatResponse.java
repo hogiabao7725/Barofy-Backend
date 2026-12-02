@@ -4,6 +4,7 @@ import java.util.List;
 
 public record RagChatResponse(
         String reply,
-        List<RagProductCardResponse> suggestedProducts
+        List<RagProductCardResponse> suggestedProducts,
+        List<RagOrderCardResponse> suggestedOrders
 ) {
 }

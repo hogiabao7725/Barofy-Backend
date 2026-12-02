@@ -19,6 +19,10 @@ public final class RagConstants {
     public static final double PRODUCT_MIN_SCORE = 0.40;
     public static final int MAX_RECOMMENDED_PRODUCTS = 4;
 
+    // Order Retriever (OrderTools)
+    public static final int ORDER_TOOL_MAX_RESULTS = 10;
+    public static final int MAX_RECOMMENDED_ORDERS = 3;
+
     // ===== Knowledge Base Ingestion =====
     public static final String KNOWLEDGE_BASE_PATH = "rag/store-knowledge-base.md";
     public static final String KNOWLEDGE_DOC_SOURCE = "store-knowledge-base.md";
