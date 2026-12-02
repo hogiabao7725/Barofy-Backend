@@ -23,6 +23,9 @@ public class SecurityEndpoints {
             "/swagger-ui.html",
             "/v3/api-docs/**",
 
+            // AI RAG Chat
+            "/ai/rag/chat",
+
             // Health check & Error dispatching
             "/health",
             "/error"

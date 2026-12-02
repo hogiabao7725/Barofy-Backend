@@ -221,11 +221,26 @@ public class ProductServiceImpl implements ProductService {
 
     @Override
     @Transactional(readOnly = true)
+    public Optional<Product> getEntityWithCategoryById(UUID id) {
+        return productRepository.findWithCategoryById(id);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Product> getEntitiesWithCategoryByIds(Collection<UUID> ids) {
         if (ids == null || ids.isEmpty()) {
             return Collections.emptyList();
         }
         return productRepository.findAllWithCategoryByIdIn(ids);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Product> getAllEntitiesForIndexing() {
+        return productRepository.findAll(
+                Specification.unrestricted(),
+                Sort.by("id").ascending()
+        );
     }
 
     private List<ProductImage> buildProductImages(Product product, List<String> imageKeys) {

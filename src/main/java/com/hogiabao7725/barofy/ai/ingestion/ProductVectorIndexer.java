@@ -1,29 +1,30 @@
 package com.hogiabao7725.barofy.ai.ingestion;
 
-import com.hogiabao7725.barofy.ai.constant.AiConstants;
+import com.hogiabao7725.barofy.ai.constant.RagConstants;
 import com.hogiabao7725.barofy.entity.Product;
-import com.hogiabao7725.barofy.repository.ProductRepository;
+import com.hogiabao7725.barofy.service.ProductService;
+import dev.langchain4j.data.document.Metadata;
+import dev.langchain4j.data.embedding.Embedding;
+import dev.langchain4j.data.segment.TextSegment;
+import dev.langchain4j.model.embedding.EmbeddingModel;
+import dev.langchain4j.store.embedding.EmbeddingStore;
+import dev.langchain4j.store.embedding.filter.Filter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.ai.document.Document;
-import org.springframework.ai.vectorstore.VectorStore;
-import org.springframework.ai.vectorstore.filter.Filter;
-import org.springframework.ai.vectorstore.filter.FilterExpressionBuilder;
-import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
-import java.util.Map;
-import java.util.UUID;
+
+import static dev.langchain4j.store.embedding.filter.MetadataFilterBuilder.metadataKey;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ProductVectorIndexer {
 
-    private final ProductRepository productRepository;
-    private final VectorStore vectorStore;
+    private final ProductService productService;
+    private final EmbeddingModel embeddingModel;
+    private final EmbeddingStore<TextSegment> embeddingStore;
 
     /**
      * Re-indexes all products (both active and inactive)
@@ -31,40 +32,37 @@ public class ProductVectorIndexer {
     public int syncAllProducts() {
         log.info("Starting full product vector synchronization");
 
-        List<Product> products = productRepository.findAll(
-                Specification.unrestricted(),
-                Sort.by("id").ascending()
-        );
+        List<Product> products = productService.getAllEntitiesForIndexing();
 
         if (products.isEmpty()) {
             log.warn("No products found to index");
             return 0;
         }
 
-        // Remove stale vectors to keep re-sync idempotent
-        Filter.Expression productFilter = new FilterExpressionBuilder()
-                .eq(AiConstants.METADATA_TYPE, AiConstants.METADATA_TYPE_PRODUCT)
-                .build();
-        vectorStore.delete(productFilter);
+        // Remove stale product vectors
+        embeddingStore.removeAll(
+                metadataKey(RagConstants.METADATA_KEY_TYPE)
+                        .isEqualTo(RagConstants.METADATA_TYPE_PRODUCT)
+        );
 
-        List<Document> documents = products.stream()
-                .map(this::buildProductDocument)
-                .toList();
+        int total = products.size();
+        for (int i = 0; i < total; i += RagConstants.PRODUCT_BATCH_SIZE) {
+            int end = Math.min(i + RagConstants.PRODUCT_BATCH_SIZE, total);
+            List<TextSegment> segments = products.subList(i, end).stream()
+                    .map(this::buildProductSegment)
+                    .toList();
 
-        // Batch requests
-        int total = documents.size();
-        for (int i = 0; i < total; i += AiConstants.BATCH_SIZE) {
-            int end = Math.min(i + AiConstants.BATCH_SIZE, total);
-            vectorStore.accept(documents.subList(i, end));
+            List<Embedding> embeddings = embeddingModel.embedAll(segments).content();
+            embeddingStore.addAll(embeddings, segments);
 
             int progress = (int) Math.round(((double) end / total) * 100);
             log.info("Indexed product batch: {} / {} ({}%)", end, total, progress);
 
-            // Delay for Free Limit
+            // Delay to respect Gemini free-tier rate limits
             if (end < total) {
                 try {
-                    log.info("Pacing batch: waiting {}s for Gemini quota window...", AiConstants.BATCH_DELAY_MS / 1000);
-                    Thread.sleep(AiConstants.BATCH_DELAY_MS);
+                    log.info("Pacing batch: waiting {}s for Gemini quota window...", RagConstants.PRODUCT_BATCH_DELAY_MS / 1000);
+                    Thread.sleep(RagConstants.PRODUCT_BATCH_DELAY_MS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new RuntimeException("Vector sync interrupted during batch pacing", e);
@@ -77,23 +75,21 @@ public class ProductVectorIndexer {
     }
 
     /**
-     * Upserts a single product vector into pgvector on creation or update.
+     * Replaces a single product vector in pgvector on creation or update.
      */
     public void syncSingleProduct(Product product) {
-        vectorStore.accept(List.of(buildProductDocument(product)));
+        Filter existingVectorFilter = metadataKey(RagConstants.METADATA_KEY_TYPE).isEqualTo(RagConstants.METADATA_TYPE_PRODUCT)
+                .and(metadataKey(RagConstants.METADATA_KEY_PRODUCT_ID).isEqualTo(product.getId().toString()));
+        embeddingStore.removeAll(existingVectorFilter);
+
+        TextSegment segment = buildProductSegment(product);
+        Embedding embedding = embeddingModel.embed(segment).content();
+        embeddingStore.add(embedding, segment);
+
         log.info("Synced vector for productId={}", product.getId());
     }
 
-    /**
-     * Deletes a product vector from pgvector (used only on hard delete).
-     */
-    public void deleteProductVector(UUID productId) {
-        String docId = AiConstants.ID_PREFIX_PRODUCT + productId;
-        vectorStore.delete(List.of(docId));
-        log.info("Deleted product vector: id={}", docId);
-    }
-
-    private Document buildProductDocument(Product product) {
+    private TextSegment buildProductSegment(Product product) {
         String content = """
                 Tên sản phẩm: %s
                 Danh mục: %s
@@ -107,17 +103,11 @@ public class ProductVectorIndexer {
                 product.getDescription()
         ).trim();
 
-        Map<String, Object> metadata = Map.of(
-                AiConstants.METADATA_TYPE, AiConstants.METADATA_TYPE_PRODUCT,
-                AiConstants.METADATA_PRODUCT_ID, product.getId().toString(),
-                AiConstants.METADATA_PRODUCT_NAME, product.getName(),
-                AiConstants.METADATA_CATEGORY, product.getCategory().getName()
-        );
+        Metadata metadata = Metadata.from(RagConstants.METADATA_KEY_TYPE, RagConstants.METADATA_TYPE_PRODUCT)
+                .put(RagConstants.METADATA_KEY_PRODUCT_ID, product.getId().toString())
+                .put(RagConstants.METADATA_KEY_PRODUCT_NAME, product.getName())
+                .put(RagConstants.METADATA_KEY_CATEGORY, product.getCategory().getName());
 
-        return Document.builder()
-                .id(AiConstants.ID_PREFIX_PRODUCT + product.getId())
-                .text(content)
-                .metadata(metadata)
-                .build();
+        return new TextSegment(content, metadata);
     }
 }

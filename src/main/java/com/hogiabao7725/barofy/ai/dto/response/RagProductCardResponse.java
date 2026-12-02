@@ -8,7 +8,7 @@ import java.math.BigDecimal;
 import java.util.UUID;
 
 @Builder
-public record AiProductCardResponse(
+public record RagProductCardResponse(
         UUID id,
         String name,
         BigDecimal price,
@@ -19,8 +19,8 @@ public record AiProductCardResponse(
         Integer reviewsCount,
         String categoryName
 ) {
-    public static AiProductCardResponse from(Product product, String imageUrl) {
-        return AiProductCardResponse.builder()
+    public static RagProductCardResponse from(Product product, String imageUrl) {
+        return RagProductCardResponse.builder()
                 .id(product.getId())
                 .name(product.getName())
                 .price(product.getPrice())
