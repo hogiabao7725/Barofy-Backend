@@ -71,13 +71,6 @@ dependencies {
 	implementation(platform("software.amazon.awssdk:bom:2.55.6"))
 	implementation("software.amazon.awssdk:s3")
 
-	// Spring AI & Vector Store
-	implementation(platform("org.springframework.ai:spring-ai-bom:2.0.2"))
-	implementation("org.springframework.ai:spring-ai-starter-vector-store-pgvector")
-	implementation("org.springframework.ai:spring-ai-starter-model-google-genai")
-	implementation("org.springframework.ai:spring-ai-starter-model-google-genai-embedding")
-	implementation("org.springframework.ai:spring-ai-markdown-document-reader")
-
 	// Langchain4j
 	implementation(platform("dev.langchain4j:langchain4j-bom:1.24.1"))
 	implementation("dev.langchain4j:langchain4j-spring-boot-starter")
