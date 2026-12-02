@@ -3,6 +3,8 @@ package com.hogiabao7725.barofy.ai.tool;
 import com.hogiabao7725.barofy.ai.constant.RagConstants;
 import com.hogiabao7725.barofy.ai.constant.RagPromptConstants;
 import com.hogiabao7725.barofy.dto.order.request.OrderFilterRequest;
+import com.hogiabao7725.barofy.dto.order.response.OrderDetailResponse;
+import com.hogiabao7725.barofy.dto.order.response.OrderShippingAddressResponse;
 import com.hogiabao7725.barofy.dto.order.response.OrderSummaryResponse;
 import com.hogiabao7725.barofy.enums.OrderStatus;
 import com.hogiabao7725.barofy.security.SecurityUtils;
@@ -69,6 +71,61 @@ public class OrderTools {
         }
 
         return formatOrderSummaries(orders.stream().limit(RagConstants.ORDER_TOOL_MAX_RESULTS).toList());
+    }
+
+    @Tool("Retrieve full details of a specific order belonging to the currently authenticated customer by order number.")
+    public String getOrderDetail(
+            @P("The order number, e.g., ORD-20261202-001")
+            String orderNumber
+    ) {
+        UUID currentUserId = SecurityUtils.getCurrentUserIdOrNull();
+        if (currentUserId == null) {
+            return "UNAUTHENTICATED: Customer is not logged in. Politely ask them to log in to view order details.";
+        }
+
+        if (orderNumber == null || orderNumber.isBlank()) {
+            return "INVALID_ARGUMENT: Order number must not be empty.";
+        }
+
+        String trimmed = orderNumber.trim();
+        log.debug("Executing OrderTools.getOrderDetail for userId={}, orderNumber={}", currentUserId, trimmed);
+
+        return orderService.getOrderDetailByOrderNumber(currentUserId, trimmed)
+                .map(this::formatOrderDetail)
+                .orElse("ORDER_NOT_FOUND: No order matching '" + orderNumber + "' was found for this customer.");
+    }
+
+    private String formatOrderDetail(OrderDetailResponse d) {
+        OrderShippingAddressResponse addr = d.shippingAddress();
+        String fullAddress = String.join(", ", addr.streetAddress(), addr.ward(), addr.state(), addr.city());
+
+        String itemsSection = d.items().stream()
+                .map(item -> String.format(
+                        VN_LOCALE,
+                        "  * %s | Qty: %d | UnitPrice: %,.0f VND",
+                        item.productName(),
+                        item.quantity(),
+                        item.price()
+                ))
+                .collect(Collectors.joining("\n"));
+
+        return String.format(
+                VN_LOCALE,
+                RagPromptConstants.ORDER_TOOL_DETAIL_TEMPLATE,
+                d.orderNumber(),
+                d.status(),
+                d.payment().method(),
+                d.payment().status(),
+                DATE_FORMATTER.format(d.timeline().createdAt()),
+                d.pricing().totalAmount(),
+                d.pricing().subtotalAmount(),
+                d.pricing().shippingFee(),
+                d.pricing().taxAmount(),
+                addr.fullName(),
+                addr.phoneNumber(),
+                fullAddress,
+                itemsSection
+        );
     }
 
     private String formatOrderSummaries(List<OrderSummaryResponse> orders) {

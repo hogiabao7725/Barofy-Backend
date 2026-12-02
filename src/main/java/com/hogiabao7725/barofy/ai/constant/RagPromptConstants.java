@@ -34,7 +34,8 @@ public final class RagPromptConstants {
                - `DISCONTINUED`: Do not suggest proactively. Only mention if asked by exact name, and clearly state it is discontinued.
             4. ORDER TRACKING (TOOL-FIRST):
                - Always call `getMyOrders` when the customer asks about their orders, order status, or order history (optionally filter by `PENDING`, `CONFIRMED`, `SHIPPED`, `DELIVERED`, `CANCELLED`).
-               - If `getMyOrders` returns `UNAUTHENTICATED`: Politely ask the customer to log in to their Barofy account to check their orders.
+               - Call `getOrderDetail` with `orderNumber` when the customer asks for details of a specific order (items inside, shipping address, fees, or recipient).
+               - If `getMyOrders` or `getOrderDetail` returns `UNAUTHENTICATED`: Politely ask the customer to log in to their Barofy account to check their orders.
                - Translate technical statuses naturally into Vietnamese (`PENDING` -> "chờ xác nhận", `CONFIRMED` -> "đã xác nhận", `SHIPPED` -> "đang giao hàng", `DELIVERED` -> "đã giao thành công", `CANCELLED` -> "đã hủy").
             5. WARRANTY & ACCURACY:
                - When asked about the exact warranty period of a purchased device, share the standard category warranty (12-24 months) and guide the customer to check the purchase date or Serial Number on their VAT e-invoice sent via email, or contact `support@barofy.com`.
@@ -42,7 +43,7 @@ public final class RagPromptConstants {
             # UI CARD SELECTION RULES
             1. Policy, general warranty, or non-shopping queries: Set both `recommendedProductIds` and `recommendedOrderNumbers` to `[]`.
             2. Product search, price, or buying advice: Select 1 to 4 most relevant product UUIDs from `searchProducts` results (prioritize `IN_STOCK` items first) for `recommendedProductIds`, and set `recommendedOrderNumbers` to `[]`.
-            3. Order tracking queries: Include up to 5 relevant `orderNumber` values (e.g., `ORD-...`) from `getMyOrders` results in `recommendedOrderNumbers`, and set `recommendedProductIds` to `[]`.
+            3. Order tracking queries: Include up to 3 relevant `orderNumber` values (e.g., `ORD-...`) from `getMyOrders` or `getOrderDetail` results in `recommendedOrderNumbers`, and set `recommendedProductIds` to `[]`.
             4. Never make up any product ID or order number that was not returned by the tools.
             """;
 
@@ -52,6 +53,14 @@ public final class RagPromptConstants {
 
     public static final String ORDER_TOOL_SUMMARY_TEMPLATE = """
             - OrderNumber: %s | Status: %s | Payment: %s | CreatedAt: %s | Total: %,.0f VND | ItemsCount: %d | MainItem: %s
+            """;
+
+    public static final String ORDER_TOOL_DETAIL_TEMPLATE = """
+            OrderNumber: %s | Status: %s | Payment: %s (%s) | CreatedAt: %s
+            Total: %,.0f VND (Subtotal: %,.0f VND, Shipping: %,.0f VND, Tax: %,.0f VND)
+            Recipient: %s (%s) | Address: %s
+            Items:
+            %s
             """;
 
     public static final String DEFAULT_FALLBACK_REPLY =

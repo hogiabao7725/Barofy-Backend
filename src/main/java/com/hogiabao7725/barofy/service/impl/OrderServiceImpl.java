@@ -145,7 +145,18 @@ public class OrderServiceImpl implements OrderService {
     public OrderDetailResponse getOrderDetail(UUID userId, UUID orderId) {
         Order order = orderRepository.findByIdAndUserId(orderId, userId)
                 .orElseThrow(() -> new AppException(ErrorCode.ORDER_NOT_FOUND));
+        return buildOrderDetailResponse(order);
+    }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<OrderDetailResponse> getOrderDetailByOrderNumber(UUID userId, String orderNumber) {
+        return orderRepository.findByOrderNumberIgnoreCaseAndUserId(orderNumber, userId)
+                .map(this::buildOrderDetailResponse);
+    }
+
+    private OrderDetailResponse buildOrderDetailResponse(Order order) {
+        UUID orderId = order.getId();
         boolean hasReviewed = order.getStatus() == OrderStatus.DELIVERED
                 && reviewRepository.countByOrderId(orderId) >= order.getTotalItems();
 

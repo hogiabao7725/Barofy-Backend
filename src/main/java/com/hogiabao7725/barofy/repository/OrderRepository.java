@@ -35,5 +35,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID>, JpaSpecific
 
     // For AI
     List<Order> findAllByOrderNumberInAndUserId(Collection<String> orderNumbers, UUID userId);
+
+    Optional<Order> findByOrderNumberIgnoreCaseAndUserId(String orderNumber, UUID userId);
 }
 

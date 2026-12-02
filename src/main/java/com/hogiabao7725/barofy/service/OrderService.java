@@ -10,6 +10,7 @@ import com.hogiabao7725.barofy.entity.Order;
 import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface OrderService {
@@ -37,6 +38,8 @@ public interface OrderService {
     void cancelExpiredOrder(UUID orderId);
 
     // Internals - For AI
+    Optional<OrderDetailResponse> getOrderDetailByOrderNumber(UUID userId, String orderNumber);
+
     List<Order> getEntitiesByOrderNumberInAndUserId(Collection<String> orderNumbers, UUID userId);
 }
 
