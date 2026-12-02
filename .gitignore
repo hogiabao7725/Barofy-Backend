@@ -42,3 +42,8 @@ out/
 ### Logs ###
 logs/
 *.log
+
+# Draw.io temporary & backup files
+*.drawio.bkp
+.~$*
+.$*
