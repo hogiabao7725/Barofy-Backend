@@ -1,0 +1,12 @@
+.git
+.gitignore
+.gradle
+.idea
+.vscode
+.env*
+build
+logs
+*.log
+README.md
+Dockerfile*
+docker-compose*.yml
