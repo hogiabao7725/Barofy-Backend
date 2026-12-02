@@ -2,6 +2,8 @@
 
 RESTful API backend for **Barofy** — a tech and smart accessories e-commerce platform built with **Java 21**, **Spring Boot**, **PostgreSQL (pgvector)**, **Redis**, **Stripe**, **Cloudflare R2**, and a **LangChain4j** RAG AI shopping assistant.
 
+> **Companion Frontend:** [Barofy-Frontend](https://github.com/hogiabao7725/Barofy-Frontend) *(Mobile app & planned Web client)*
+
 ---
 
 ## Architecture
@@ -125,3 +127,9 @@ If you run into a bug, notice a confusing setup step, or have an idea to improve
 Since my main focus is backend development, the companion frontend is moving at a steadier pace—the mobile app is nearly complete, while the web version is planned for later.
 
 If you are interested in seeing how this API connects to the client or want to explore/contribute there as well, check out **[Barofy-Frontend](https://github.com/hogiabao7725/Barofy-Frontend)**.
+
+---
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
