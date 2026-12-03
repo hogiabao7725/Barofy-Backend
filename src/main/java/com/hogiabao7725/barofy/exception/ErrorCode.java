@@ -8,6 +8,7 @@ public enum ErrorCode {
     // === System ===
     INTERNAL_SERVER_ERROR("Internal server error", HttpStatus.INTERNAL_SERVER_ERROR),
     INVALID_INPUT("Invalid input", HttpStatus.BAD_REQUEST),
+    CONCURRENT_MODIFICATION("Optimistic lock conflict: the resource was modified by another transaction", HttpStatus.CONFLICT),
 
     // === Authentication ===
     AUTH_EMAIL_ALREADY_EXISTS("Email is already registered", HttpStatus.CONFLICT),

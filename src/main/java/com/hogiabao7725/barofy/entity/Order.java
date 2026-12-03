@@ -3,15 +3,7 @@ package com.hogiabao7725.barofy.entity;
 import com.hogiabao7725.barofy.enums.OrderStatus;
 import com.hogiabao7725.barofy.enums.PaymentMethod;
 import com.hogiabao7725.barofy.enums.PaymentStatus;
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
-import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -118,6 +110,10 @@ public class Order extends BaseEntity {
 
     @Column(name = "cancelled_at")
     private Instant cancelledAt;
+
+    @Version
+    @Column(name = "version", nullable = false)
+    private Long version;
 
     // Payment operations
     public void confirmPayment() {
